@@ -12,19 +12,31 @@ A frantic browser game for one player, or two on the same screen. Get two wander
 | Co-op, Coral | WASD | Space | |
 | Co-op, Blue | Arrows | Enter | |
 | Phone | Thumbstick | Act button | Swap and Freeze! buttons |
+| Controller | Left stick or D-pad | Bottom or right button | Left button swaps, top button shouts "Freeze!", Start or + pauses |
 
 Tap act to grab, drop or pack. Hold it to dress, feed or sunscreen. Tap it while moving to toss an item.
+
+M turns the music on or off.
+
+### Controllers
+
+Pair the controller in your device's Bluetooth settings (USB works too), then press any button on the game's page to join. Xbox, PlayStation, Switch Pro and Joy-Con controllers are recognised, and the game shows their own button names. A single Joy-Con is held sideways. Either of two controllers can play solo; in co-op the first to join is Coral and the second is Blue, and the keyboard still works alongside.
+
+### Learning to play
+
+"Show me how" on the menu is a practice morning with no clock. The Helper, in the menu and the pause screen, points to the next useful job during a real game. It starts on for new players.
 
 ## Development
 
 The whole game is `site/index.html`, with no build step. Open it in a browser to play.
 
-A bot plays ten solo rounds and checks co-op and phone controls:
+Bots play ten solo rounds, follow the walkthrough and the helper's advice to the end, and check co-op, phone, controllers and music:
 
 ```sh
 pip install -r tests/requirements.txt
 playwright install chromium
 python tests/playtest.py
+python tests/playtest.py controllers music   # only these
 ```
 
 CI runs the same check on every pull request and on every push to `main`. When it passes on `main`, the site is published to GitHub Pages.

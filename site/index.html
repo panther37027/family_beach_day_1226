@@ -31,16 +31,23 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 #top button{padding:0 12px;font-size:14px;background:var(--deep);color:#fff;flex:none}
 #cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .card{background:var(--paper);border-radius:12px;padding:6px 8px;font-size:13px;line-height:1.35}
+.card.kid{border:5px solid var(--shirt);padding:3px 5px;background:color-mix(in srgb,var(--shirt) 22%,var(--paper))}
 .card b{font-weight:900;font-size:14px}
 .mood{height:7px;border-radius:4px;background:#e5d8bd;margin:3px 0;overflow:hidden}.mood i{display:block;height:100%}
-.card s{display:block;text-decoration:none;color:#6b7f86}.card s::before{content:'';display:inline-block;width:10px;height:10px;border:2px solid #9aacb1;border-radius:3px;margin-right:5px}
+.card s{display:block;text-decoration:none;color:#6b7f86}.kid s{color:#4a5f67}.card s::before{content:'';display:inline-block;width:10px;height:10px;border:2px solid #9aacb1;border-radius:3px;margin-right:5px}
 .card s.ok{color:var(--deep)}.card s.ok::before{background:#19a974;border-color:#19a974}
 @media(min-width:620px){.card s{display:inline-block;margin-right:10px}}
+#coach{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;height:62px;flex:none}
+#coach div{background:var(--deep);color:#fff;border-radius:12px;border-left:8px solid var(--c);padding:4px 10px;font-size:15px;line-height:1.2;display:flex;flex-direction:column;justify-content:center;gap:2px;overflow:hidden}
+@media(max-width:619px){#coach{height:76px}}
+#coach small{font-size:13px;color:#bfe9ee}
+#toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);background:#ffd23f;color:var(--deep);border-radius:14px;padding:10px 16px;z-index:9;max-width:92vw;text-align:center;pointer-events:none}
 </style>
 <div id="hud">
  <div id="top"><div id="clock">9:00</div><div id="day"><i></i></div><span id="goal">Lunch 12:00</span><button id="mute" aria-pressed="false">Sound on</button><button id="pause">Pause</button></div>
  <div id="cards"></div>
 </div>
+<div id="coach" hidden></div>
 <style>
 #stage{flex:1;position:relative;display:grid;place-items:center;min-height:0}
 #cv{display:block;border-radius:18px;box-shadow:0 0 0 5px #fff,0 8px 0 5px rgba(7,71,90,.35)}
@@ -49,10 +56,12 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 #box h1{font:400 clamp(34px,9vw,46px)/1.02 'Titan One',Nunito,sans-serif;margin:0 0 8px;color:var(--coral)}
 #box p{margin:0 0 12px}#box ul{margin:0 0 14px;padding-left:20px}#box li{margin:3px 0}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row button{flex:1;color:#fff;background:var(--coral);min-height:54px}.row button+button{background:var(--blue)}
+.row .wide{flex:1 0 100%}.row.opts{margin-top:10px}.row.opts button{min-height:44px;padding:8px;font-size:15px;background:#e7f3f3;color:var(--deep)}
+#box button:focus-visible,.padnav #box button:focus{outline:5px solid #ffb800;outline-offset:2px}
 .small{font-size:14px;color:#46656f}
 .star{display:flex;gap:10px;align-items:center;margin:6px 0}.star svg{width:34px;flex:none}
 #touch{display:none;height:150px;flex:none;justify-content:space-between;align-items:center;gap:8px}
-body.touch #touch{display:flex}
+body.touch #touch{display:flex}body.padnav:not(.co) #touch{display:none}
 .stick{width:132px;height:132px;border-radius:50%;background:rgba(7,71,90,.3);position:relative;flex:none;touch-action:none}
 .stick i{position:absolute;left:36px;top:36px;width:60px;height:60px;border-radius:50%;background:#fff;box-shadow:0 4px 0 rgba(7,71,90,.4);pointer-events:none}
 .p0 i{background:var(--coral)}.p1 i{background:var(--blue)}
@@ -72,9 +81,10 @@ body:not(.co) .two{display:none}
 </div>
 </div>
 <div id="over"><div id="box"></div></div>
+<div id="toast" role="status" hidden></div>
 <script>
 {
-const $=s=>document.querySelector(s),W=720,R=Math.random,rnd=(a,b)=>a+R()*(b-a),pick=a=>a[Math.floor(R()*a.length)];
+const $=s=>document.querySelector(s),W=720,R=()=>Math.random(),rnd=(a,b)=>a+R()*(b-a),pick=a=>a[Math.floor(R()*a.length)];
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* ---------- tuning: change these to rebalance the game ---------- */
@@ -82,6 +92,7 @@ const T={day:225,beachSpeed:2.5,speed:190,carry:.76,suit:2.4,cream:4.2,snack:1.8
  freeze:3,freezeWait:22,potty:22,cry:14,doorWait:8,leave:1.2,starBeach:70,starHappy:80};
 const KIDS=[{name:'Zip',trait:'the Runner',speed:122,squirm:9,hair:'#7a3b12',shirt:'#ffc21a',suit:'#ff7a1a'},
             {name:'Pockets',trait:'the Unpacker',speed:88,squirm:13,hair:'#2b1a12',shirt:'#b06be0',suit:'#17a673'}];
+const whose=n=>KIDS[n].name+(KIDS[n].name.endsWith('s')?"'":"'s");
 const PAR=[{name:'Coral',c:'#ff5d47',hair:'#5a2d16'},{name:'Blue',c:'#2673e8',hair:'#1e1a22'}];
 const PACK=['towels','goggles','bucket','water','hats','float'];
 const NOUN={towels:'towels',goggles:'goggles',bucket:'bucket',water:'water',hats:'hats',float:'float',suit:'swimsuit',cream:'sunscreen',banana:'banana',crackers:'crackers'};
@@ -93,10 +104,13 @@ const DOORS=[150,380,600],GAP=44,WALLY=262,MAT={x:540,y:590,w:165,h:115},BAG={x:
 const wall=[[0,0,720,12],[0,708,720,12],[0,0,12,720],[708,0,12,720],[290,0,12,274],[470,0,12,274]];
 {let x=0;for(const d of DOORS){wall.push([x,WALLY,d-GAP-x,12]);x=d+GAP}wall.push([x,WALLY,720-x,12])}
 const furn=[[24,24,74,112],[200,20,78,44],[312,20,60,42],[494,20,202,46],[230,440,190,66],[24,330,52,150]];
-const solid=wall.concat(furn);
+// What blocks people: the furniture above, stretched to the wall behind it so nobody can wedge into the gap.
+const block=[[12,12,86,124],[200,12,90,52],[302,12,70,50],[482,12,226,54],[230,440,190,66],[12,330,64,150]];
+const solid=wall.concat(block);
 const room=o=>o.y>WALLY+6?3:o.x<296?0:o.x<476?1:2;
 const SPOT=[[130,180],[230,110],[60,200],[250,220],[330,200],[430,190],[520,190],[660,200],[600,110],[130,400],[150,560],[320,350],[320,570],[470,360],[640,330],[660,480],[480,560],[220,650]];
 
+const load=(k,d)=>{try{const v=localStorage.getItem('fbd-'+k);return v==null?d:v==='1'}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem('fbd-'+k,v?'1':'0')}catch(e){}};
 let S=null,scale=1,muted=false,paused=true,keys={},stick=[{x:0,y:0},{x:0,y:0}],down=[false,false],pops=[];
 const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
@@ -105,6 +119,49 @@ let ac;
 function beep(f,d=.1,type='triangle',to=f,vol=.12){if(muted||!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
  o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start();o.stop(t+d)}
 const good=()=>{beep(520,.1);setTimeout(()=>beep(780,.16),90)},bad=()=>beep(300,.35,'sawtooth',120,.07);
+
+/* ---------- music: a tiny oom-pah beach band, synthesised so there is nothing to download ----------
+   Each bar is a chord and eight eighth-notes: a note name plays, - holds it, . rests. */
+const TUNE=[
+ ['C','g4 c5 e5 c5 g5 - e5 .'],['C','g4 c5 e5 c5 a5 - g5 .'],['F','a5 g#5 a5 f5 c5 . f5 .'],['C','g5 f#5 g5 e5 c5 - . .'],
+ ['G','d5 d#5 e5 f5 . d5 b4 .'],['G','g5 . f5 . d5 . b4 .'],['C','c5 e5 g5 e5 c6 - g5 .'],['C','c5 . g4 . c5 - . .'],
+ ['F','f5 . f5 a5 . a5 c6 .'],['F','c6 a5 f5 a5 c6 - - .'],['C','e5 . e5 g5 . g5 c6 .'],['C','c6 g5 e5 g5 c6 - - .'],
+ ['D','f#5 a5 f#5 a5 c6 - a5 .'],['D','f#5 . d5 . a4 - . .'],['G','g5 g5 . g5 g5 . g5 .'],['G','g5 a5 b5 c6 d6 - - .']].map(([c,m])=>[c,m.split(' ')]);
+const CHORD={C:['c3','g2','e4','g4','c5'],F:['f2','c3','f4','a4','c5'],G:['g2','d3','d4','g4','b4'],D:['d3','a2','d4','f#4','c5']};
+const hz=n=>{const m=/^([a-g])(#?)(\d)$/.exec(n);return 440*2**(({c:0,d:2,e:4,f:5,g:7,a:9,b:11}[m[1]]+(m[2]?1:0)+12*(+m[3]+1)-69)/12)};
+function voice(c,out,t,f,d,type,vol,{to=f,vib=0,band=0}={}){const o=c.createOscillator(),a=c.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to!==f)o.frequency.exponentialRampToValueAtTime(to,t+d);
+ a.gain.setValueAtTime(.0001,t);a.gain.exponentialRampToValueAtTime(vol,t+.012);a.gain.setValueAtTime(vol,t+d*.5);a.gain.exponentialRampToValueAtTime(.0001,t+d);
+ if(vib){const l=c.createOscillator(),lg=c.createGain();l.frequency.value=7;lg.gain.value=f*vib;l.connect(lg).connect(o.frequency);l.start(t);l.stop(t+d)}
+ if(band){const b=c.createBiquadFilter();b.type='bandpass';b.frequency.value=band;b.Q.value=1.2;o.connect(b).connect(a)}else o.connect(a);a.connect(out);o.start(t);o.stop(t+d+.02)}
+let hiss;function hat(c,out,t,vol){if(!hiss){hiss=c.createBuffer(1,2205,44100);const b=hiss.getChannelData(0);for(let i=0;i<b.length;i++)b[i]=((i*7919)%2003/1001-1)*(1-i/b.length)**3}
+ const n=c.createBufferSource(),h=c.createBiquadFilter(),a=c.createGain();n.buffer=hiss;h.type='highpass';h.frequency.value=6000;a.gain.value=vol;n.connect(h).connect(a).connect(out);n.start(t)}
+const boing=(c,o,t)=>[0,1,2,3].forEach(i=>voice(c,o,t+i*.09,150+i*30,.09,'triangle',.2-i*.035,{to:330+i*40})),
+ quack=(c,o,t)=>[0,.15].forEach(q=>voice(c,o,t+q,420,.12,'sawtooth',.3,{to:250,band:1100})),
+ whistle=(c,o,t)=>voice(c,o,t,500,.5,'sine',.13,{to:1900,vib:.02}),
+ honk=(c,o,t)=>[0,.17].forEach(q=>{voice(c,o,t+q,233,.13,'square',.06);voice(c,o,t+q,294,.13,'square',.06)});
+/* Play eighth-note number n at time t. d is the length of an eighth. */
+function band(c,out,n,t,d,beachy){const bar=Math.floor(n/8)%32,i=n%8,part=bar>>3,[ch,mel]=TUNE[(part===2?8:0)+bar%8],[lo,hi,...tri]=CHORD[ch];
+ if(!beachy&&i%2)t+=d*.24; // swing
+ if((beachy?[0,3,6]:[0,4]).includes(i)){const f=hz(i?hi:lo);voice(c,out,t,f*1.06,d*1.5,'triangle',.3,{to:f});voice(c,out,t,f*2,d*.9,'square',.03)}
+ if((beachy?[2,3,6]:[2,6]).includes(i))for(const x of tri)voice(c,out,t,hz(x),d*.55,'square',.028);
+ if(i%2)hat(c,out,t,beachy?.1:.16);
+ if((bar%2?[3,5,6]:[3,7]).includes(i))voice(c,out,t,i===6?820:1040,.05,'sine',.13);
+ const x=mel[i];if(x!=='-'&&x!=='.'){let l=1;while(mel[i+l]==='-')l++;const f=hz(x),len=d*l*.92;
+  if(beachy){voice(c,out,t,f,len+.12,'sine',.15);voice(c,out,t,f*2.01,.09,'triangle',.06)}
+  else if(part===1)voice(c,out,t,f*1.03,len,'square',.12,{to:f,band:900,vib:.012});
+  else if(part===2)voice(c,out,t,f*2,len,'sine',.1,{vib:.018});
+  else voice(c,out,t,f*.94,len,'sawtooth',.2,{to:f,band:1500,vib:.014})}
+ if(bar%8===3&&i===5)[quack,honk,quack,honk][part](c,out,t);
+ if(bar%8===7&&i===5)[boing,quack,whistle,boing][part](c,out,t)}
+const MU={on:load('music',true),n:0,next:0,bus:null,lp:null};
+function musicTick(){if(!ac||ac.state!=='running')return;const t=ac.currentTime,on=MU.on&&!muted;
+ if(!MU.bus){MU.bus=ac.createGain();MU.bus.gain.value=0;MU.lp=ac.createBiquadFilter();MU.lp.type='lowpass';MU.bus.connect(MU.lp).connect(ac.destination)}
+ // The band freezes with the kids, and plays "next door" while the game is paused.
+ MU.bus.gain.setTargetAtTime(!on||S&&S.freeze>0?0:paused?.3:.6,t,.04);MU.lp.frequency.setTargetAtTime(paused?1100:12000,t,.08);
+ if(!on)return;if(MU.next<t)MU.next=t+.06;
+ while(MU.next<t+.25){const beachy=!!S&&S.mode==='beach',late=S&&S.mode==='prep'?clamp((S.t/T.day-.6)/.4,0,1):0,d=60/(beachy?138:164+late*44)/2;band(ac,MU.bus,MU.n++,MU.next,d,beachy);MU.next+=d}}
+setInterval(musicTick,60);
+function setMusic(v){MU.on=v;save('music',v);wake()}
 const pop=(x,y,text,c='#07475a')=>pops.push({x,y,text,c,t:1.5});
 
 /* ---------- new game: S is plain JSON so it can be saved ---------- */
@@ -119,12 +176,13 @@ function start(coop){
   kids:KIDS.map((k,i)=>({x:i?230:120,y:i?170:200,f:1,mood:80,suit:false,cream:false,snack:false,p:{},want:pick(['banana','crackers']),by:null,heldT:0,cry:0,wait:1,tx:200,ty:200,go:0,
    potty:0,pottyAt:rnd(38,95),pref:-1,prefT:rnd(15,30),dash:0,prank:rnd(16,24),task:null,item:null,prob:null,starT:2,step:0,grip:0})),
   dog:{x:80,y:600,f:1,tx:80,ty:600,go:3,item:null,step:0}};
- document.body.classList.toggle('co',coop);pops=[];hide();paused=false;fit();hud();
+ document.body.classList.toggle('co',coop);pops=[];hide();paused=false;hud();coach();fit();
 }
 
 /* ---------- movement ---------- */
 function slide(o,r){for(const[x,y,w,h]of S.mode==='prep'?solid:[]){const cx=clamp(o.x,x,x+w),cy=clamp(o.y,y,y+h),dx=o.x-cx,dy=o.y-cy,d=Math.hypot(dx,dy);
-  if(d<r){if(d>.01){o.x=cx+dx/d*r;o.y=cy+dy/d*r}else o.y=y+h/2<o.y?y+h+r:y-r}}
+  if(d<r){if(d>.01){o.x=cx+dx/d*r;o.y=cy+dy/d*r}else{ // right inside: leave by the nearest side that is open floor
+   const outs=[[x-r,o.y],[x+w+r,o.y],[o.x,y-r],[o.x,y+h+r]].filter(([a,b])=>a>r&&b>r&&a<W-r&&b<W-r&&!solid.some(q=>a>q[0]-r+1&&a<q[0]+q[2]+r-1&&b>q[1]-r+1&&b<q[1]+q[3]+r-1)).sort((a,b)=>Math.hypot(a[0]-o.x,a[1]-o.y)-Math.hypot(b[0]-o.x,b[1]-o.y));if(outs[0])[o.x,o.y]=outs[0]}}}
  o.x=clamp(o.x,r+4,W-r-4);o.y=clamp(o.y,S.mode==='beach'?170:r+4,W-r-4)}
 function via(o,t){if(S.mode!=='prep')return t;const a=room(o),b=room(t);if(a===b)return t;
  if(a<3){const d=DOORS[a];return Math.abs(o.x-d)>24&&o.y<WALLY-10?{x:d,y:232}:{x:d,y:304}}
@@ -149,7 +207,7 @@ function prompt(i){
   const mv=p.mx||p.my;return{tap:'drop',label:(mv?'Toss ':'Drop ')+NOUN[it.k]}}
  const c=near.find(o=>o.k.cry);if(c)return{hold:'hug',kid:c.n,dur:T.hug,label:'Hold: hug '+KIDS[c.n].name};
  const opt=near.filter(o=>o.k.by==null).map(o=>o.k.item!=null?{d:o.d-20,tap:'grab',item:o.k.item,label:'Take back '+NOUN[S.items[o.k.item].k]}:{d:o.d,tap:'lift',kid:o.n,label:'Pick up '+KIDS[o.n].name});
- S.items.forEach((it,n)=>{if(it.gone||it.by!=null||it.kidBy!=null)return;const d=dist(p,it);if(d<52)opt.push({d:d-6,tap:'grab',item:n,label:it.dog?'Get '+NOUN[it.k]+' off the dog':'Grab '+(it.k==='suit'?KIDS[it.kid].name+"'s suit":NOUN[it.k])})});
+ S.items.forEach((it,n)=>{if(it.gone||it.by!=null||it.kidBy!=null)return;const d=dist(p,it);if(d<52)opt.push({d:d-6,tap:'grab',item:n,label:it.dog?'Get '+NOUN[it.k]+' off the dog':'Grab '+(it.k==='suit'?whose(it.kid)+' suit':NOUN[it.k])})});
  return opt.sort((a,b)=>a.d-b.d)[0]||null}
 
 function free(it){if(it.kidBy!=null){S.kids[it.kidBy].item=null;S.kids[it.kidBy].task=null}if(it.dog)S.dog.item=null;it.kidBy=null;it.dog=false}
@@ -159,7 +217,7 @@ function press(i){const p=S.par[i],a=prompt(i);p.prog=0;if(!a||!a.tap)return;
  if(a.tap==='put'){letGo(p);beep(300,.08)}
  if(a.tap==='pack'){const it=S.items[p.hold.item];it.gone=true;it.by=null;S.packed.push(it.k);p.hold=null;good();pop(BAG.x,BAG.y-50,'Packed!')}
  if(a.tap==='drop'){const it=S.items[p.hold.item];it.by=null;it.loose=true;it.x=p.x;it.y=p.y+8;p.hold=null;if(p.mx||p.my){it.fly=.38;it.vx=p.mx*430;it.vy=p.my*430;beep(500,.18,'sine',260)}else beep(260,.06)}}
-function letGo(p){const k=S.kids[p.hold.kid];k.by=null;k.x=p.x+p.f*24;k.y=p.y+10;slide(k,13);k.go=0;k.wait=inMat(k)?T.doorWait:.6;p.hold=null}
+function letGo(p){const k=S.kids[p.hold.kid];k.by=null;k.x=p.x+p.f*24;k.y=p.y+10;slide(k,13);k.go=0;k.wait=inMat(k)?(S.tut!=null?40:T.doorWait):.6;p.hold=null}
 function done(kind,n,i){const k=S.kids[n],p=S.par[i];k.p[kind]=0;good();
  if(kind==='hug'){k.cry=0;k.mood=55;pop(k.x,k.y-60,'All better')}
  if(kind==='fix'){k.prob=null;k.mood=Math.min(100,k.mood+15);pop(k.x,k.y-60,'Fixed, sort of')}
@@ -174,7 +232,7 @@ function freeze(){if(!S||S.coop||paused||S.mode!=='prep'||S.fcd>0)return;S.freez
 /* ---------- simulation ---------- */
 function step(dt){
  if(!S||S.mode==='end')return;const prep=S.mode==='prep';
- S.t+=dt*(prep?1:T.beachSpeed);S.freeze=Math.max(0,S.freeze-dt);S.fcd=Math.max(0,S.fcd-dt);
+ if(S.tut==null)S.t+=dt*(prep?1:T.beachSpeed);S.freeze=Math.max(0,S.freeze-dt);S.fcd=Math.max(0,S.fcd-dt);
  if(S.t>=T.day)return finish();
  S.par.forEach((p,i)=>{
   const ctl=S.coop||i===S.act,v=ctl?input(S.coop?i:-1):{x:0,y:0};p.mx=v.x;p.my=v.y;
@@ -187,14 +245,16 @@ function step(dt){
   if(p.hold&&p.hold.kid!=null){const k=S.kids[p.hold.kid];k.x=p.x+p.f*14;k.y=p.y-6;k.f=p.f}
  });
  prep?prepStep(dt):beachStep(dt);
+ if(S.tut!=null)lesson();
  for(const q of pops)q.t-=dt,q.y-=dt*22;pops=pops.filter(q=>q.t>0);
 }
 function aim(k){const s=pick(SPOT);k.tx=s[0]+rnd(-15,15);k.ty=s[1]+rnd(-15,15);k.go=rnd(3,6)}
 function prepStep(dt){
  S.items.forEach(it=>{if(it.by!=null){const p=S.par[it.by];it.x=p.x+p.f*17;it.y=p.y+4}
   if(it.fly>0){it.fly-=dt;it.x+=it.vx*dt;it.y+=it.vy*dt;slide(it,12);if(dist(it,BAG)<52&&S.list.includes(it.k)&&!it.gone){it.gone=true;it.fly=0;S.packed.push(it.k);good();pop(BAG.x,BAG.y-50,'Nice throw!')}}});
+ const calm=S.tut!=null;
  S.kids.forEach((k,n)=>{const D=KIDS[n];
-  k.mood-=dt*(k.snack?.22:.5);k.prefT-=dt;
+  if(calm)k.mood=80;k.mood-=dt*(k.snack?.22:.5);k.prefT-=dt;
   if(k.prefT<0){if(k.pref<0){k.pref=R()<.5?0:1;k.prefT=11}else{k.pref=-1;k.prefT=rnd(18,32)}}
   if(!k.potty&&S.t>k.pottyAt&&k.pottyAt>0&&!k.cry){k.potty=T.potty;k.pottyAt=0;bad()}
   if(k.potty>0){if(dist(k,POT)<72){k.potty=0;k.mood=Math.min(100,k.mood+12);good();pop(k.x,k.y-60,'Phew!')}
@@ -208,12 +268,13 @@ function prepStep(dt){
   k.prank-=dt;
   if(n===1&&k.prank<0&&!k.task){k.prank=rnd(20,28);if(S.packed.length&&!inMat(k))k.task='bag'}
   if(k.task==='bag'){if(!S.packed.length)k.task=null;else if(walk(k,{x:BAG.x-30,y:BAG.y-20},D.speed,dt,13)||dist(k,BAG)<48){const kind=S.packed.pop(),j=S.items.findIndex(o=>o.k===kind),it=S.items[j];it.gone=false;it.kidBy=n;k.item=j;k.task='run';aim(k);k.go=9;bad();pop(k.x,k.y-60,'Mine!','#ff5d47')}return}
-  k.go-=dt;const at=walk(k,{x:k.tx,y:k.ty},D.speed*(k.dash>0?1.9:1),dt,13);
+  k.go-=dt;const at=walk(k,{x:k.tx,y:k.ty},D.speed*(calm?.5:1)*(k.dash>0?1.9:1),dt,13);
   if(at||k.go<0){if(k.item!=null)dropKid(k);k.task=null;k.wait=rnd(.6,n?2.8:1.6);aim(k)}
   if(k.item!=null){S.items[k.item].x=k.x+k.f*12;S.items[k.item].y=k.y+2}
  });
  const g=S.dog;g.go-=dt;
- if(g.item!=null){const it=S.items[g.item];it.x=g.x+g.f*26;it.y=g.y+4;if(walk(g,DOGBED,125,dt,13)||g.go<-12){it.dog=false;it.loose=false;g.item=null;g.go=6}}
+ if(calm); // the dog naps through practice
+ else if(g.item!=null){const it=S.items[g.item];it.x=g.x+g.f*26;it.y=g.y+4;if(walk(g,DOGBED,125,dt,13)||g.go<-12){it.dog=false;it.loose=false;g.item=null;g.go=6}}
  else{const j=S.items.findIndex(it=>it.loose&&!it.gone&&it.by==null&&it.kidBy==null&&it.fly<=0&&dist(it,g)<190);
   if(j>=0&&g.go<4){if(walk(g,S.items[j],105,dt,13)||dist(g,S.items[j])<24){g.item=j;S.items[j].dog=true;g.go=0;beep(180,.12,'square',140,.07)}}
   else if(g.go<0||walk(g,{x:g.tx,y:g.ty},60,dt,13)){const s=pick(SPOT);g.tx=s[0];g.ty=s[1];g.go=rnd(3,7)}}
@@ -224,6 +285,7 @@ function dropKid(k){const it=S.items[k.item];it.kidBy=null;it.loose=true;k.item=
 function toBeach(){S.left=Math.round((T.day-S.t)/T.day*180);S.mode='beach';S.probs=[];S.freeze=0;good();
  S.par.forEach((p,i)=>{p.x=300+i*110;p.y=560;p.hold=null;p.prog=0});
  S.kids.forEach((k,n)=>{Object.assign(k,{x:320+n*90,y:480,by:null,cry:0,potty:0,wait:0,go:0,pref:-1,task:null,item:null,p:{},mood:Math.min(100,k.mood+12)});for(const j of['cream','suit','snack'])if(!k[j])S.probs.push([j,n])});
+ if(S.tut!=null){S.probs=[['hats',0]];S.nextP=.5;down=[false,false];hud();return}
  S.list.forEach(j=>{if(!S.packed.includes(j))S.probs.push([j,R()<.5?0:1])});S.probs.sort(()=>R()-.5);S.nextP=2.5;down=[false,false];hud()}
 function beachStep(dt){
  S.nextP-=dt;if(S.nextP<0&&S.probs.length){const j=S.probs.findIndex(q=>!S.kids[q[1]].prob);if(j>=0){const[pr,n]=S.probs.splice(j,1)[0];S.kids[n].prob=pr;S.nextP=rnd(3,5);bad()}}
@@ -233,7 +295,7 @@ function beachStep(dt){
  S.stars.forEach(s=>{s.t-=dt;if(S.par.some(p=>dist(p,s)<46)){s.t=0;S.joy+=10;beep(660+R()*300,.09,'sine',1200,.08);pop(s.x,s.y-20,'+10','#c23a26')}});S.stars=S.stars.filter(s=>s.t>0)}
 const doneCount=()=>S.kids.reduce((a,k)=>a+k.suit+k.cream+k.snack,0)+S.packed.length;
 function finish(){const made=S.mode==='beach',happy=Math.round((S.kids[0].mood+S.kids[1].mood)/2),n=doneCount(),st=[made&&S.left>=T.starBeach,made&&n===10,made&&happy>=T.starHappy];
- S.mode='end';if(made)S.joy+=S.left;const key='fbd-best-'+(S.coop?'co':'solo');let best=0;try{best=+localStorage.getItem(key)||0;if(S.joy>best)localStorage.setItem(key,S.joy)}catch(e){}
+ S.mode='end';coach();if(made)S.joy+=S.left;const key='fbd-best-'+(S.coop?'co':'solo');let best=0;try{best=+localStorage.getItem(key)||0;if(S.joy>best)localStorage.setItem(key,S.joy)}catch(e){}
  const row=(ok,b,s)=>`<div class="star"><svg viewBox="0 0 24 24"><path d="M12 1.5l3.2 6.9 7.5.9-5.5 5.1 1.4 7.4L12 18.1l-6.6 3.7 1.4-7.4L1.300 9.300l7.500-.9z" fill="${ok?'#ffc21a':'#e0d6c0'}"/></svg><div><b>${b}</b><br><span class="small">${s}</span></div></div>`;
  const c=st.filter(Boolean).length;made?good():bad();
  show(`<h1>${!made?'It is lunchtime':c===3?'Legendary morning':c?'You made it!':'Well, you saw the sea'}</h1><p>${made?`Lunch o'clock. You scored <b>${S.joy} joy</b>${S.joy>best?', a new best':`. Best: ${best}`}.`:'Nobody left the house. Try leaving before everything is done.'}</p>`
@@ -241,40 +303,145 @@ function finish(){const made=S.mode==='beach',happy=Math.round((S.kids[0].mood+S
  +`<div class="row" style="margin-top:14px"><button id="again">Play again</button><button id="menu">Menu</button></div>`);
  const co=S.coop;$('#again').onclick=()=>{wake();start(co)};$('#menu').onclick=menu}
 
+/* ---------- the helper: works out a sensible next job for parent i ----------
+   Returns the words, where to point, and ids that stop both co-op parents being sent to the same job. */
+function advise(i,skip=[]){
+ const p=S.par[i],A=btn('act',i),free=id=>!skip.includes(id),near=(a,b)=>dist(p,a)-dist(p,b),nm=n=>KIDS[n].name,own=it=>it.k==='suit'?whose(it.kid)+' swimsuit':'the '+NOUN[it.k];
+ const kids=f=>S.kids.map((k,n)=>({k,n})).filter(({k,n})=>k.by==null&&free('k'+n)&&f(k,n)).sort((a,b)=>near(a.k,b.k));
+ if(S.mode==='beach'){const o=kids(k=>k.prob)[0];if(o)return{t:`${nm(o.n)}: ${PROB[o.k.prob][0].replace('!','')}. Hold ${A} beside them to fix it.`,at:o.k,ids:['k'+o.n]};
+  const s=[...S.stars].sort(near).find((_,n)=>!skip.includes('star')||n);return s?{t:'Run over the starfish to collect joy.',at:s,ids:['star']}:{t:'Stay close to the kids. They dig up starfish.',at:null,ids:[]}}
+ const mat={x:MAT.x+MAT.w/2,y:MAT.y+MAT.h/2-10},jobs=doneCount()<10,go=!jobs||S.tut==null&&S.t>T.day*.7;
+ if(p.hold&&p.hold.kid!=null){const n=p.hold.kid,k=S.kids[n],ids=['k'+n];
+  if(k.potty)return{t:`Rush ${nm(n)} to the toilet, top middle.`,at:POT,ids};
+  if(go)return inMat(p)?{t:`Tap ${A} to put ${nm(n)} on the doormat.`,at:null,ids}:{t:`Carry ${nm(n)} to the doormat.`,at:mat,ids};
+  return{t:`Tap ${A} to put ${nm(n)} down and free your hands.`,at:null,ids}}
+ if(p.hold){const it=S.items[p.hold.item],drop=why=>({t:`${why} Tap ${A} to drop ${own(it)}.`,at:null,ids:[]});
+  if(S.kids.some((k,n)=>(k.cry||k.potty)&&free('k'+n)))return drop('Trouble!');
+  if(PACK.includes(it.k))return S.list.includes(it.k)?{t:`Take ${own(it)} to the bag and tap ${A}.`,at:BAG,ids:['pack'+it.k]}:drop('Not on the list.');
+  const o=S.kids.map((k,n)=>({k,n})).filter(({k,n})=>it.k==='suit'?it.kid===n&&!k.suit:it.k==='cream'?k.suit&&!k.cream:!k.snack&&k.want===it.k).filter(({n})=>free('snack'+n)).sort((a,b)=>near(a.k,b.k))[0];
+  if(!o)return drop('Nobody needs that now.');
+  const verb=it.k==='suit'?'dress':it.k==='cream'?'sunscreen':'feed';return{t:`Hold ${A} beside ${nm(o.n)} to ${verb} them.`,at:o.k,ids:[(verb==='feed'?'snack':it.k)+(it.k==='cream'?'':o.n)]}}
+ const cry=kids(k=>k.cry)[0];if(cry)return{t:`${nm(cry.n)} is melting down. Hold ${A} beside them for a hug.`,at:cry.k,ids:['k'+cry.n]};
+ const pot=kids(k=>k.potty)[0];if(pot)return{t:`${nm(pot.n)} needs the toilet! Tap ${A} to pick them up.`,at:pot.k,ids:['k'+pot.n]};
+ if(!go){let held=null;const fetch=(id,f)=>{if(!free(id))return null;const all=S.items.filter(it=>!it.gone&&f(it)),it=all.filter(it=>it.by==null&&free('i'+S.items.indexOf(it))).sort(near)[0];if(!it&&all.length)held=all[0];
+   return it?{t:it.dog?`The dog has ${own(it)}. Tap ${A} to get it back.`:it.kidBy!=null?`${nm(it.kidBy)} took ${own(it)}. Tap ${A} to take it back.`:`Tap ${A} to grab ${own(it)}.`,at:it,ids:[id,'i'+S.items.indexOf(it)]}:null};
+  for(const[n,k]of S.kids.entries()){const a=!k.snack&&fetch('snack'+n,it=>it.k===k.want);if(a)return a}
+  for(const[n,k]of S.kids.entries()){const a=!k.suit&&fetch('suit'+n,it=>it.k==='suit'&&it.kid===n);if(a)return a}
+  if(S.kids.some(k=>k.suit&&!k.cream)){const a=fetch('cream',it=>it.k==='cream');if(a)return a}
+  const l=S.list.filter(k=>!S.packed.includes(k)).map(k=>fetch('pack'+k,it=>it.k===k)).filter(Boolean).sort((a,b)=>near(a.at,b.at))[0];if(l)return l;
+  if(held&&!S.coop)return{t:`${PAR[1-i].name} has ${own(held)}. Press ${btn('swap',i)} to swap parent.`,at:S.par[1-i],ids:[]};
+  return{t:'Keep the kids out of trouble for a moment.',at:null,ids:[]}}
+ // Time to go. Fetch the far kid first, so the near one is the last short trip.
+ const late=jobs?'Time to leave, ready or not. ':'',out=kids(k=>!inMat(k)).sort((a,b)=>dist(b.k,mat)-dist(a.k,mat))[0];
+ if(out){const other=S.kids[1-out.n];if(!S.coop&&S.tut==null&&S.fcd<=0&&inMat(other)&&other.wait<2)return{t:`Press ${btn('freeze',i)} to shout Freeze! before ${nm(1-out.n)} wanders off.`,at:out.k,ids:['k'+out.n]};
+  return{t:`${late}Tap ${A} to pick up ${nm(out.n)}.`,at:out.k,ids:['k'+out.n]}}
+ return{t:'Everyone on the doormat!',at:inMat(p)?null:mat,ids:[]}}
+
+/* ---------- walkthrough: a calm practice morning with one of each job left to do ---------- */
+const SPOT0={x:180,y:350};
+const LESSONS=[
+ {say:i=>`${btn('move',i)} to walk to the arrow.`,at:SPOT0,tip:'You are the parent with the white ring.',ok:()=>dist(S.par[S.act],SPOT0)<42},
+ {tip:'The bubble over a kid shows the snack they want.',ok:()=>S.kids[0].snack},
+ {tip:'Kids wriggle off. Catch up and hold again: progress is kept.',ok:()=>S.kids[0].suit},
+ {tip:'Sunscreen goes on after the swimsuit, and takes longest.',ok:()=>S.kids[0].cream},
+ {tip:'Pack only what is on the Bag card. Tap while moving to toss.',ok:()=>S.packed.length===4},
+ {say:i=>`Press ${btn('swap',i)} to swap to the other parent.`,tip:'If one parent carries a kid, the other gets them ready twice as fast.',ok:()=>S.act===1},
+ {say:i=>`Press ${btn('freeze',i)} to shout Freeze!`,tip:'Kids stop for three seconds. Then you need to get your breath back.',ok:()=>S.freeze>0},
+ {tip:'Both kids on the mat together. On a real day you can leave any time.',ok:()=>S.mode==='beach'},
+ {tip:'Any job you skip at home turns into trouble at the beach.',ok:()=>!S.probs.length&&!S.kids.some(k=>k.prob)},
+ {tip:'Collect three to finish.',ok:()=>S.joy>=30}];
+function practice(){start(false);const[z,k]=S.kids;Object.assign(k,{suit:true,cream:true,snack:true});for(const q of S.kids)Object.assign(q,{pottyAt:0,prefT:1e9,prank:1e9});
+ for(const it of S.items)if(it.k==='suit'&&it.kid===1||S.list.slice(0,3).includes(it.k))it.gone=true;S.packed=S.list.slice(0,3);z.x=200;z.y=330;S.tut=0;coach()}
+function lesson(){if(!LESSONS[S.tut].ok())return;if(S.tut===8)S.joy=0;S.tut++;coach();if(S.tut<LESSONS.length)return;
+ S.tut=null;S.mode='end';tips=[];save('learned',true);good();
+ show(`<h1>You're beach ready!</h1><p>That's every job. On a real morning the clock runs, tummies rumble, the dog steals things, and somebody will need the toilet.</p><p>${helper?'The helper stays on and points to the next job. Turn it off in the menu or the pause screen.':'Want arrows in a real game? Turn on the helper in the menu.'}</p><div class="row"><button id="again">Play solo</button><button id="menu">Menu</button></div>`);
+ $('#again').onclick=()=>{wake();start(false)};$('#menu').onclick=menu}
+
+/* The helper starts on for new players and off for anyone who already has a best score. */
+let helper=load('helper',(()=>{try{return !localStorage.getItem('fbd-best-solo')&&!localStorage.getItem('fbd-best-co')}catch(e){return true}})()),tips=[],said='';
+function coach(){tips=[];const on=S&&S.mode!=='end'&&(helper||S.tut!=null);
+ if(on)if(S.coop){const o=S.par[1].hold&&!S.par[0].hold?[1,0]:[0,1],a=advise(o[0]);tips[o[0]]=a;tips[o[1]]=advise(o[1],a.ids)}
+ else{const L=S.tut!=null&&LESSONS[S.tut],a=L&&L.say?{t:L.say(S.act),at:L.at||null}:advise(S.act);if(L)a.tip=`${S.tut+1} of ${LESSONS.length}. ${L.tip}`;tips[S.act]=a}
+ const html=tips.map((a,i)=>`<div style="--c:${PAR[i].c}">${a.t}${a.tip?`<small>${a.tip}</small>`:''}</div>`).join('');
+ if(html!==said){$('#coach').innerHTML=said=html;$('#coach').hidden=!html}}
+
 /* ---------- input ---------- */
 const MAP=[{l:'KeyA',r:'KeyD',u:'KeyW',d:'KeyS'},{l:'ArrowLeft',r:'ArrowRight',u:'ArrowUp',d:'ArrowDown'}];
-function input(i){let x=0,y=0;for(const n of i<0?[0,1]:[i]){const m=MAP[n];x+=(keys[m.r]?1:0)-(keys[m.l]?1:0)+stick[n].x;y+=(keys[m.d]?1:0)-(keys[m.u]?1:0)+stick[n].y}const l=Math.hypot(x,y);return l>1?{x:x/l,y:y/l}:{x,y}}
+function input(i){let x=0,y=0;for(const n of i<0?[0,1]:[i]){const m=MAP[n];x+=(keys[m.r]?1:0)-(keys[m.l]?1:0)+stick[n].x+pads[n].x;y+=(keys[m.d]?1:0)-(keys[m.u]?1:0)+stick[n].y+pads[n].y}const l=Math.hypot(x,y);return l>1?{x:x/l,y:y/l}:{x,y}}
 function act(i,on){if(on&&!down[i]&&S&&!paused&&S.mode!=='end'){press(S.coop?i:S.act)}down[i]=on}
+/* Bluetooth or USB controllers, through the browser's Gamepad API. The first two to press a button join:
+   either one drives a solo game, and in co-op the first is Coral and the second is Blue.
+   Buttons go by position: 0 bottom, 1 right, 2 left, 3 top, 4-7 shoulders, 8 and 9 pause, 12-15 D-pad. */
+const DEAD=.25,pads=[0,1].map(()=>({id:-1,kind:'xbox',x:0,y:0,prev:[],nav:0}));let device='key';
+function padKind(id){const s=id.toLowerCase();if(/joy-?con\s*l\s*\+\s*r|joy-?con \(l\/r\)|200e/.test(s))return'switch';if(/joy-?con\s*\(?l\)?(?![+a-z])|product: 2006/.test(s))return'joyL';if(/joy-?con\s*\(?r\)?(?![a-z])|product: 2007/.test(s))return'joyR';
+ if(/pro controller|057e|nintendo/.test(s))return'switch';if(/054c|dualsense|dualshock|playstation|sony/.test(s))return'ps';return'xbox'}
+const PADS={xbox:{name:'Controller',act:'A',swap:'X',freeze:'Y',pause:'Start'},ps:{name:'PlayStation controller',act:'Cross',swap:'Square',freeze:'Triangle',pause:'Options'},switch:{name:'Switch controller',act:'B',swap:'Y',freeze:'X',pause:'+'},
+ joyL:{name:'Joy-Con (L), sideways',act:'the bottom button',swap:'the left button',freeze:'the top button',pause:'−'},joyR:{name:'Joy-Con (R), sideways',act:'the bottom button',swap:'the left button',freeze:'the top button',pause:'+'}};
+/* What a control is called on whatever parent i is being played with. */
+function btn(what,i){const co=S&&S.coop,q=co?pads[i]:pads.find(q=>q.id>=0&&q.last)||pads.find(q=>q.id>=0);
+ if(q&&q.id>=0&&(co||device==='pad'))return what==='move'?'Use the left stick':PADS[q.kind][what];
+ if(document.body.classList.contains('touch')&&device!=='key')return{act:'Act',swap:'Swap',freeze:'Freeze!',move:'Use the thumbstick'}[what];
+ return{act:co&&i?'Enter':'Space',swap:'Q',freeze:'E',move:'Use WASD or the arrow keys'}[what]}
+function using(d){if(device===d)return;device=d;document.body.classList.toggle('padnav',d==='pad');coach()}
+let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,3500)}
+// A page that embeds the game can forbid controllers, and then asking for them throws. Play on without them.
+let padsBlocked=false;function readPads(){if(padsBlocked||!navigator.getGamepads)return[];try{return navigator.getGamepads()}catch(e){padsBlocked=true;return[]}}
+readPads();
+function pollPads(){const all=readPads();
+ pads.forEach((q,n)=>{if(q.id<0||all[q.id]&&all[q.id].connected!==false)return;const held=q.act;Object.assign(q,{id:-1,x:0,y:0,prev:[],nav:0,act:false,last:false});if(held)act(n,false);
+  toast(PADS[q.kind].name+' disconnected');if(!pads.some(o=>o.id>=0))using(document.body.classList.contains('touch')?'touch':'key');if(S&&!paused&&S.mode!=='end')pause();else redraw()});
+ for(const pad of all){if(!pad||pad.connected===false)continue;const now=pad.buttons.map(b=>b.pressed);let n=pads.findIndex(q=>q.id===pad.index);
+  if(n<0){n=pads.findIndex(q=>q.id<0);if(n<0||!now.some(Boolean))continue; // the press that joins does nothing else
+   Object.assign(pads[n],{id:pad.index,kind:padKind(pad.id),prev:now,nav:0});using('pad');wake();toast(`${PADS[pads[n].kind].name} connected${S&&!S.coop?'':', co-op: '+PAR[n].name}`);redraw();continue}
+  const q=pads[n],hit=b=>now[b]&&!q.prev[b],any=(...b)=>b.some(hit);let x=pad.axes[0]||0,y=pad.axes[1]||0;
+  if(now[14])x=-1;if(now[15])x=1;if(now[12])y=-1;if(now[13])y=1;const l=Math.hypot(x,y);if(l<DEAD)x=y=0;else if(l>1){x/=l;y/=l}
+  if(now.some(Boolean)||x||y){for(const o of pads)o.last=o===q;using('pad')}
+  const nav=Math.abs(x)<.5&&Math.abs(y)<.5?0:Math.abs(y)>Math.abs(x)?Math.sign(y):Math.sign(x),turn=nav&&nav!==q.nav?nav:0;q.nav=nav;
+  if(!$('#over').hidden){q.x=q.y=0;const nin=q.kind!=='xbox'&&q.kind!=='ps',[yes,no]=nin?[1,0]:[0,1],bs=[...document.querySelectorAll('#box button')],at=bs.indexOf(document.activeElement),go=$('#go');
+   // Switch controllers confirm with A on the right, the others with the bottom button.
+   if(turn&&bs.length)bs[at<0?0:(at+turn+bs.length)%bs.length].focus();
+   const press=hit(yes)?bs[Math.max(0,at)]:go&&any(no,8,9)?go:null;q.prev=now;if(press)press.click();continue}
+  q.x=x;q.y=y;const was=q.act;q.act=now[0]||now[1];if(any(0,1))act(n,true);else if(was&&!q.act)act(n,false);
+  if(any(2,4,5))swap();if(any(3,6,7))freeze();const stop=any(8,9);q.prev=now;if(stop)pause()}}
 const ACT={Space:0,Enter:1,NumpadEnter:1};
-addEventListener('keydown',e=>{if(!$('#over').hidden)return;if(/^(Arrow|Space|Tab|Enter)/.test(e.code))e.preventDefault();if(e.repeat)return;keys[e.code]=true;
+addEventListener('keydown',e=>{if(!$('#over').hidden)return;if(/^(Arrow|Space|Tab|Enter)/.test(e.code))e.preventDefault();if(e.repeat)return;using('key');keys[e.code]=true;if(e.code==='KeyM'){setMusic(!MU.on);toast(MU.on?'Music on':'Music off')}
  if(e.code in ACT)act(S.coop?ACT[e.code]:0,true);if(e.code==='KeyQ'||e.code==='Tab')swap();if(e.code==='KeyE')freeze();if(e.code==='KeyP'||e.code==='Escape')pause()});
 addEventListener('keyup',e=>{keys[e.code]=false;if(S&&e.code in ACT)act(S.coop?ACT[e.code]:0,false)});
-addEventListener('touchstart',()=>{if(!document.body.classList.contains('touch')){document.body.classList.add('touch');fit()}},{passive:true});
-if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch');
+addEventListener('touchstart',()=>{using('touch');if(!document.body.classList.contains('touch')){document.body.classList.add('touch');fit()}},{passive:true});
+if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch'),device='touch';
 document.querySelectorAll('.stick').forEach(el=>{const n=+el.dataset.p,nub=el.firstElementChild,mv=e=>{const b=el.getBoundingClientRect(),r=b.width/2;let x=(e.clientX-b.left-r)/r*1.35,y=(e.clientY-b.top-r)/r*1.35;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}stick[n]=l<.18?{x:0,y:0}:{x,y};nub.style.transform=`translate(${x*34}px,${y*34}px)`};
  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);mv(e)};el.onpointermove=e=>{if(el.hasPointerCapture(e.pointerId))mv(e)};el.onlostpointercapture=()=>{stick[n]={x:0,y:0};nub.style.transform=''}});
 document.querySelectorAll('.act').forEach(el=>{const n=+el.dataset.p;el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);el.classList.add('down');act(n,true)};el.onlostpointercapture=()=>{el.classList.remove('down');act(n,false)}});
 $('#bswap').onpointerdown=swap;$('#bfreeze').onpointerdown=freeze;addEventListener('contextmenu',e=>e.preventDefault());
 $('#mute').onclick=e=>{muted=!muted;e.target.textContent=muted?'Sound off':'Sound on';e.target.setAttribute('aria-pressed',muted);e.target.blur()};
 $('#pause').onclick=e=>{e.target.blur();pause()};
-addEventListener('blur',()=>{keys={};down=[false,false]});document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+addEventListener('blur',()=>{keys={};down=[false,false]});document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();if(ac)ac.suspend()}else if(ac)ac.resume()});
 const wake=()=>{try{ac=ac||new(window.AudioContext||webkitAudioContext)();ac.resume()}catch(e){}};
+// A browser may not count a controller button as permission to play sound, so any tap, click or key unlocks it too.
+for(const ev of['pointerup','keydown'])addEventListener(ev,()=>{if(!ac||ac.state==='suspended')wake()});
 
 /* ---------- screens ---------- */
-function show(h){$('#box').innerHTML=h;$('#over').hidden=false;paused=true;keys={};down=[false,false]}
-function hide(){$('#over').hidden=true}
-function pause(){if(!S||paused||S.mode==='end')return;show(`<h1>Paused</h1><p>Enjoy the quiet.</p>${how()}<div class="row"><button id="go">Keep going</button><button id="menu">Quit to menu</button></div>`);$('#go').onclick=()=>{wake();hide();paused=false};$('#menu').onclick=menu}
-const how=()=>document.body.classList.contains('touch')?'<p class="small">Tap Act to grab, drop or pack. Hold Act to dress, feed or sunscreen. Tap it while moving to toss an item.</p>'
- :'<p class="small"><b>Solo:</b> WASD or arrows to move, Space to act, Q to swap parent, E to shout Freeze!<br><b>Co-op:</b> Coral uses WASD and Space. Blue uses arrows and Enter.<br>Hold act to dress, feed or sunscreen. Tap it while moving to toss an item.</p>';
-function menu(){S=null;hud();show(`<h1>Family Beach Day</h1><p>Lunch is at 12:00. Every minute you spend getting ready is a minute less at the beach.</p>
+let redraw=()=>{}; // draws the open menu again when a controller comes or goes
+function show(h){$('#box').innerHTML=h;$('#over').hidden=false;paused=true;keys={};down=[false,false];redraw=()=>{};if(device==='pad')$('#box button').focus()}
+function hide(){$('#over').hidden=true;redraw=()=>{}}
+function live(fn){redraw=()=>{const id=document.activeElement&&document.activeElement.id;fn();const b=id&&$('#box #'+id);if(b)b.focus()}}
+function pause(){if(!S||paused||S.mode==='end')return;pauseBox()}
+function pauseBox(){show(`<h1>Paused</h1><p>Enjoy the quiet.</p>${how()}<div class="row"><button id="go">Keep going</button><button id="menu">Quit to menu</button></div>${opts}`);$('#go').onclick=()=>{wake();hide();paused=false};$('#menu').onclick=menu;setOpts();live(pauseBox)}
+const opts='<div class="row opts"><button id="omusic"></button><button id="ohelp"></button></div>';
+function setOpts(){const m=$('#omusic'),h=$('#ohelp'),label=()=>{m.textContent='Music: '+(MU.on?'on':'off');m.setAttribute('aria-pressed',MU.on);h.textContent='Helper: '+(helper?'on':'off');h.setAttribute('aria-pressed',helper)};label();
+ m.onclick=()=>{setMusic(!MU.on);label()};h.onclick=()=>{helper=!helper;save('helper',helper);label();coach()}}
+const padHow=()=>pads.map((q,n)=>{if(q.id<0)return'';const b=PADS[q.kind];return`<br><b>${b.name} (${PAR[n].name} in co-op):</b> left stick or D-pad to move, ${b.act} to act, ${b.swap} to swap, ${b.freeze} to freeze, ${b.pause} to pause.`}).join('')||(padsBlocked?'<br><b>Controller:</b> not allowed in this viewer. Open the game in its own browser tab to use one.':'<br><b>Controller:</b> pair it over Bluetooth, then press any button.');
+const how=()=>'<p class="small">'+(document.body.classList.contains('touch')?'Tap Act to grab, drop or pack. Hold Act to dress, feed or sunscreen. Tap it while moving to toss an item.'
+ :'<b>Solo:</b> WASD or arrows to move, Space to act, Q to swap parent, E to shout Freeze!<br><b>Co-op:</b> Coral uses WASD and Space. Blue uses arrows and Enter.<br>Hold act to dress, feed or sunscreen. Tap it while moving to toss an item.')+padHow()+'</p>';
+function menu(){S=null;hud();coach();const fresh=!load('learned',false);show(`<h1>Family Beach Day</h1><p>Lunch is at 12:00. Every minute you spend getting ready is a minute less at the beach.</p>
 <ul><li>Swimsuit, sunscreen and the right snack for each kid</li><li>Four things on the list into the bag</li><li>Both kids on the doormat, together. You can leave any time.</li></ul>${how()}
-<div class="row"><button id="solo">Solo</button><button id="coop">Co-op</button></div>`);
- $('#solo').onclick=()=>{wake();start(false)};$('#coop').onclick=()=>{wake();start(true)}}
+<div class="row"><button id="solo">Solo</button><button id="coop">Co-op</button><button id="learn" class="wide" style="background:#18795e">${fresh?'New here? Show me how':'Show me how to play'}</button></div>${opts}`);
+ $('#solo').onclick=()=>{wake();start(false)};$('#coop').onclick=()=>{wake();start(true)};$('#learn').onclick=()=>{wake();practice()};setOpts();live(menu)}
 let last='';
 function hud(){const t=S?S.t:0,m=Math.floor(t/T.day*180),h=9+Math.floor(m/60);$('#clock').textContent=(h)+':'+String(m%60).padStart(2,'0');$('#day i').style.width=t/T.day*100+'%';$('#day').classList.toggle('late',t>T.day*.75);
- $('#goal').textContent=S&&S.mode!=='prep'?S.joy+' joy':'Lunch 12:00';
+ $('#goal').textContent=S&&S.tut!=null?'Practice':S&&S.mode!=='prep'?S.joy+' joy':'Lunch 12:00';
  const ks=S?S.kids:KIDS.map(()=>({mood:80})),li=(ok,x)=>`<s class="${ok?'ok':''}">${x}</s>`;
- const html=ks.map((k,n)=>`<div class="card"><b>${KIDS[n].name}</b><div class="mood"><i style="width:${Math.round(k.mood/4)*4}%;background:${k.mood>55?'#19a974':k.mood>25?'#f5a300':'#ff5d47'}"></i></div>${li(k.suit,'Swimsuit')}${li(k.cream,'Sunscreen')}${li(k.snack,'Snack')}</div>`).join('')
+ const html=ks.map((k,n)=>`<div class="card kid" style="--shirt:${KIDS[n].shirt}"><b>${KIDS[n].name}</b><div class="mood"><i style="width:${Math.round(k.mood/4)*4}%;background:${k.mood>55?'#19a974':k.mood>25?'#f5a300':'#ff5d47'}"></i></div>${li(k.suit,'Swimsuit')}${li(k.cream,'Sunscreen')}${li(k.snack,'Snack')}</div>`).join('')
  +`<div class="card"><b>Bag</b><br>${(S?S.list:PACK.slice(0,4)).map(x=>li(S&&S.packed.includes(x),x[0].toUpperCase()+x.slice(1))).join('')}</div>`;
  if(html!==last)$('#cards').innerHTML=last=html;
  if(S){const f=$('#bfreeze');f.textContent=S.fcd>0?'Freeze '+Math.ceil(S.fcd):'Freeze!';f.style.opacity=S.fcd>0?.55:1}}
@@ -354,16 +521,20 @@ function draw(){
   if(S.freeze>0){g.strokeStyle='#19c3e6';g.lineWidth=5;g.beginPath();g.arc(k.x,k.y-4,32,0,7);g.stroke()}});
  S.par.forEach((p,i)=>{if(S.mode==='end')return;if(p.busy){rr(g,p.x-34,p.y-74,68,13,6,'#07475a');rr(g,p.x-31,p.y-71,62*Math.min(1,p.busy),7,3,'#ffd23f')}
   if(S.coop||i===S.act){const a=prompt(i);if(a)txt(a.label,p.x,p.y+47,18,'#07475a','rgba(255,255,255,.94)')}});
+ tips.forEach((a,i)=>{if(!a||!a.at||S.mode==='end')return;const p=S.par[i],o=a.at,c=PAR[i].c,b=reduce?0:Math.sin(performance.now()/160)*5,shape=(x,y,r,f)=>{g.save();g.translate(x,y);g.rotate(r);g.beginPath();g.moveTo(17,0);g.lineTo(-9,-14);g.lineTo(-9,14);g.closePath();g.lineJoin='round';g.lineWidth=7;g.strokeStyle='#fff';g.stroke();g.fillStyle=f;g.fill();g.restore()};
+  g.strokeStyle=c;g.lineWidth=4;g.setLineDash([9,7]);g.beginPath();g.ellipse(o.x,o.y+8,34,22,0,0,7);g.stroke();g.setLineDash([]);
+  shape(o.x,Math.max(26,o.y-(S.kids.includes(o)?92:44)+b),Math.PI/2,c);
+  if(dist(p,o)>120){const v=via(p,o),r=Math.atan2(v.y-p.y,v.x-p.x);shape(p.x+Math.cos(r)*54,p.y+Math.sin(r)*54,r,c)}});
  pops.forEach(q=>{g.globalAlpha=Math.min(1,q.t*2);txt(q.text,q.x,q.y,23,q.c,'#ffe98a');g.globalAlpha=1});
 }
 let pt=0,hc=0;
-function loop(t){const dt=Math.min(.05,(t-pt)/1000);pt=t;if(!paused){step(dt);draw();if((hc+=dt)>.1){hc=0;hud()}}requestAnimationFrame(loop)}
+function loop(t){pollPads();const dt=Math.min(.05,(t-pt)/1000);pt=t;if(!paused){step(dt);draw();if((hc+=dt)>.1){hc=0;hud();coach()}}requestAnimationFrame(loop)}
 const ro=new ResizeObserver(fit);ro.observe($('#stage'));if(document.fonts)document.fonts.ready.then(()=>{bg={};draw()});
 const hot=window.claude&&window.claude.hot;function boot(d){if(d&&d.S&&d.S.mode!=='end'){S=d.S;document.body.classList.toggle('co',S.coop);paused=false;pause();fit();hud()}else menu();requestAnimationFrame(loop)}
 if(hot&&hot.snapshot)hot.snapshot(()=>({S}));
 hot&&hot.ready?hot.ready(boot):boot(hot&&hot.data);
 /* handle for automated play-testing */
-window.FBD={get S(){return S},start,step,swap,freeze,act,prompt,via,draw,hud,keys:()=>keys,stick,stop(){paused=true},T};
+window.FBD={get S(){return S},start,step,swap,freeze,act,prompt,via,draw,hud,keys:()=>keys,stick,stop(){paused=true},T,practice,coach,get tips(){return tips},btn,padKind,band,MU,slide,walk,solid,MAT};
 }
 </script>
 </body>
