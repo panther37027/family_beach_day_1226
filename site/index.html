@@ -31,9 +31,10 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 #top button{padding:0 12px;font-size:14px;background:var(--deep);color:#fff;flex:none}
 #cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .card{background:var(--paper);border-radius:12px;padding:6px 8px;font-size:13px;line-height:1.35}
+.card.kid{border:5px solid var(--shirt);padding:3px 5px;background:color-mix(in srgb,var(--shirt) 22%,var(--paper))}
 .card b{font-weight:900;font-size:14px}
 .mood{height:7px;border-radius:4px;background:#e5d8bd;margin:3px 0;overflow:hidden}.mood i{display:block;height:100%}
-.card s{display:block;text-decoration:none;color:#6b7f86}.card s::before{content:'';display:inline-block;width:10px;height:10px;border:2px solid #9aacb1;border-radius:3px;margin-right:5px}
+.card s{display:block;text-decoration:none;color:#6b7f86}.kid s{color:#4a5f67}.card s::before{content:'';display:inline-block;width:10px;height:10px;border:2px solid #9aacb1;border-radius:3px;margin-right:5px}
 .card s.ok{color:var(--deep)}.card s.ok::before{background:#19a974;border-color:#19a974}
 @media(min-width:620px){.card s{display:inline-block;margin-right:10px}}
 #coach{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;height:62px;flex:none}
@@ -322,8 +323,8 @@ function advise(i,skip=[]){
   const verb=it.k==='suit'?'dress':it.k==='cream'?'sunscreen':'feed';return{t:`Hold ${A} beside ${nm(o.n)} to ${verb} them.`,at:o.k,ids:[(verb==='feed'?'snack':it.k)+(it.k==='cream'?'':o.n)]}}
  const cry=kids(k=>k.cry)[0];if(cry)return{t:`${nm(cry.n)} is melting down. Hold ${A} beside them for a hug.`,at:cry.k,ids:['k'+cry.n]};
  const pot=kids(k=>k.potty)[0];if(pot)return{t:`${nm(pot.n)} needs the toilet! Tap ${A} to pick them up.`,at:pot.k,ids:['k'+pot.n]};
- if(!go){let held=null;const fetch=(id,f)=>{if(!free(id))return null;const all=S.items.filter(it=>!it.gone&&f(it)),it=all.filter(it=>it.by==null).sort(near)[0];if(!it&&all.length)held=all[0];
-   return it?{t:it.dog?`The dog has ${own(it)}. Tap ${A} to get it back.`:it.kidBy!=null?`${nm(it.kidBy)} took ${own(it)}. Tap ${A} to take it back.`:`Tap ${A} to grab ${own(it)}.`,at:it,ids:[id]}:null};
+ if(!go){let held=null;const fetch=(id,f)=>{if(!free(id))return null;const all=S.items.filter(it=>!it.gone&&f(it)),it=all.filter(it=>it.by==null&&free('i'+S.items.indexOf(it))).sort(near)[0];if(!it&&all.length)held=all[0];
+   return it?{t:it.dog?`The dog has ${own(it)}. Tap ${A} to get it back.`:it.kidBy!=null?`${nm(it.kidBy)} took ${own(it)}. Tap ${A} to take it back.`:`Tap ${A} to grab ${own(it)}.`,at:it,ids:[id,'i'+S.items.indexOf(it)]}:null};
   for(const[n,k]of S.kids.entries()){const a=!k.snack&&fetch('snack'+n,it=>it.k===k.want);if(a)return a}
   for(const[n,k]of S.kids.entries()){const a=!k.suit&&fetch('suit'+n,it=>it.k==='suit'&&it.kid===n);if(a)return a}
   if(S.kids.some(k=>k.suit&&!k.cream)){const a=fetch('cream',it=>it.k==='cream');if(a)return a}
@@ -440,7 +441,7 @@ let last='';
 function hud(){const t=S?S.t:0,m=Math.floor(t/T.day*180),h=9+Math.floor(m/60);$('#clock').textContent=(h)+':'+String(m%60).padStart(2,'0');$('#day i').style.width=t/T.day*100+'%';$('#day').classList.toggle('late',t>T.day*.75);
  $('#goal').textContent=S&&S.tut!=null?'Practice':S&&S.mode!=='prep'?S.joy+' joy':'Lunch 12:00';
  const ks=S?S.kids:KIDS.map(()=>({mood:80})),li=(ok,x)=>`<s class="${ok?'ok':''}">${x}</s>`;
- const html=ks.map((k,n)=>`<div class="card"><b>${KIDS[n].name}</b><div class="mood"><i style="width:${Math.round(k.mood/4)*4}%;background:${k.mood>55?'#19a974':k.mood>25?'#f5a300':'#ff5d47'}"></i></div>${li(k.suit,'Swimsuit')}${li(k.cream,'Sunscreen')}${li(k.snack,'Snack')}</div>`).join('')
+ const html=ks.map((k,n)=>`<div class="card kid" style="--shirt:${KIDS[n].shirt}"><b>${KIDS[n].name}</b><div class="mood"><i style="width:${Math.round(k.mood/4)*4}%;background:${k.mood>55?'#19a974':k.mood>25?'#f5a300':'#ff5d47'}"></i></div>${li(k.suit,'Swimsuit')}${li(k.cream,'Sunscreen')}${li(k.snack,'Snack')}</div>`).join('')
  +`<div class="card"><b>Bag</b><br>${(S?S.list:PACK.slice(0,4)).map(x=>li(S&&S.packed.includes(x),x[0].toUpperCase()+x.slice(1))).join('')}</div>`;
  if(html!==last)$('#cards').innerHTML=last=html;
  if(S){const f=$('#bfreeze');f.textContent=S.fcd>0?'Freeze '+Math.ceil(S.fcd):'Freeze!';f.style.opacity=S.fcd>0?.55:1}}

@@ -225,6 +225,9 @@ def test_helper(browser, errors):
         r = page.evaluate(FOLLOW, [9000, True])
         check(f"walkthrough {i}: can be finished by following it",
               r["mode"] == "end" and page.is_visible("text=beach ready"), json.dumps(r))
+    same = page.evaluate("""() => { FBD.start(true); for (const k of FBD.S.kids) k.want = 'crackers';
+        FBD.coach(); return FBD.tips[0].at === FBD.tips[1].at }""")
+    check("helper: co-op parents are not sent to the same item", not same)
     for i in range(ROUNDS):
         page.evaluate(SEED, i)
         page.evaluate("FBD.start(false)")
