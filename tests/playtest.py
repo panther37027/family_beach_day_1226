@@ -176,6 +176,26 @@ def test_controllers(browser, errors):
     page.screenshot(path=OUT / "controller-coop.png")
 
 
+def test_embedded(browser, errors):
+    """Some viewers show the page in a sandboxed frame that forbids controllers and storage."""
+    page = open_page(browser, errors, viewport={"width": 1000, "height": 900})
+    game_html = (HERE.parent / "site" / "index.html").read_text()
+    viewer = ("<iframe src='http://game.test/' sandbox='allow-scripts' allow=\"gamepad 'none'\" "
+              "style='width:960px;height:860px;border:0'></iframe>")
+    page.route("http://game.test/", lambda r: r.fulfill(content_type="text/html", body=game_html))
+    page.route("http://viewer.test/", lambda r: r.fulfill(content_type="text/html", body=viewer))
+    page.goto("http://viewer.test/")
+    frame = page.frame_locator("iframe")
+    frame.locator("#solo").wait_for()
+    game = page.frame(url="http://game.test/")
+    blocked = game.evaluate("() => { try { navigator.getGamepads(); return false } catch (e) { return e.name } }")
+    check("embedded: the frame really forbids controllers", blocked == "SecurityError", str(blocked))
+    check("embedded: menu says so", "not allowed in this viewer" in frame.locator("#box").inner_text())
+    frame.locator("#solo").click()
+    page.wait_for_timeout(500)
+    check("embedded: the game still runs", game.evaluate("FBD.S.t") > 0.2)
+
+
 def test_helper(browser, errors):
     page = open_page(browser, errors, viewport={"width": 1000, "height": 900})
     page.add_init_script("window.requestAnimationFrame = () => 0")
@@ -224,7 +244,7 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get("CHROME"))
         for test in (test_coop_keyboard, test_solo_rounds, test_phone,
-                     test_controllers, test_helper, test_music):
+                     test_controllers, test_embedded, test_helper, test_music):
             # Name tests on the command line to run only those, e.g. "helper music".
             if not sys.argv[1:] or test.__name__.removeprefix("test_") in sys.argv[1:]:
                 test(browser, errors)

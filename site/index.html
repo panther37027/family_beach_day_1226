@@ -380,7 +380,10 @@ function btn(what,i){const co=S&&S.coop,q=co?pads[i]:pads.find(q=>q.id>=0&&q.las
  return{act:co&&i?'Enter':'Space',swap:'Q',freeze:'E',move:'Use WASD or the arrow keys'}[what]}
 function using(d){if(device===d)return;device=d;document.body.classList.toggle('padnav',d==='pad');coach()}
 let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,3500)}
-function pollPads(){const all=navigator.getGamepads?navigator.getGamepads():[];
+// A page that embeds the game can forbid controllers, and then asking for them throws. Play on without them.
+let padsBlocked=false;function readPads(){if(padsBlocked||!navigator.getGamepads)return[];try{return navigator.getGamepads()}catch(e){padsBlocked=true;return[]}}
+readPads();
+function pollPads(){const all=readPads();
  pads.forEach((q,n)=>{if(q.id<0||all[q.id]&&all[q.id].connected!==false)return;const held=q.act;Object.assign(q,{id:-1,x:0,y:0,prev:[],nav:0,act:false,last:false});if(held)act(n,false);
   toast(PADS[q.kind].name+' disconnected');if(!pads.some(o=>o.id>=0))using(document.body.classList.contains('touch')?'touch':'key');if(S&&!paused&&S.mode!=='end')pause();else redraw()});
  for(const pad of all){if(!pad||pad.connected===false)continue;const now=pad.buttons.map(b=>b.pressed);let n=pads.findIndex(q=>q.id===pad.index);
@@ -423,7 +426,7 @@ function pauseBox(){show(`<h1>Paused</h1><p>Enjoy the quiet.</p>${how()}<div cla
 const opts='<div class="row opts"><button id="omusic"></button><button id="ohelp"></button></div>';
 function setOpts(){const m=$('#omusic'),h=$('#ohelp'),label=()=>{m.textContent='Music: '+(MU.on?'on':'off');m.setAttribute('aria-pressed',MU.on);h.textContent='Helper: '+(helper?'on':'off');h.setAttribute('aria-pressed',helper)};label();
  m.onclick=()=>{setMusic(!MU.on);label()};h.onclick=()=>{helper=!helper;save('helper',helper);label();coach()}}
-const padHow=()=>pads.map((q,n)=>{if(q.id<0)return'';const b=PADS[q.kind];return`<br><b>${b.name} (${PAR[n].name} in co-op):</b> left stick or D-pad to move, ${b.act} to act, ${b.swap} to swap, ${b.freeze} to freeze, ${b.pause} to pause.`}).join('')||'<br><b>Controller:</b> pair it over Bluetooth, then press any button.';
+const padHow=()=>pads.map((q,n)=>{if(q.id<0)return'';const b=PADS[q.kind];return`<br><b>${b.name} (${PAR[n].name} in co-op):</b> left stick or D-pad to move, ${b.act} to act, ${b.swap} to swap, ${b.freeze} to freeze, ${b.pause} to pause.`}).join('')||(padsBlocked?'<br><b>Controller:</b> not allowed in this viewer. Open the game in its own browser tab to use one.':'<br><b>Controller:</b> pair it over Bluetooth, then press any button.');
 const how=()=>'<p class="small">'+(document.body.classList.contains('touch')?'Tap Act to grab, drop or pack. Hold Act to dress, feed or sunscreen. Tap it while moving to toss an item.'
  :'<b>Solo:</b> WASD or arrows to move, Space to act, Q to swap parent, E to shout Freeze!<br><b>Co-op:</b> Coral uses WASD and Space. Blue uses arrows and Enter.<br>Hold act to dress, feed or sunscreen. Tap it while moving to toss an item.')+padHow()+'</p>';
 function menu(){S=null;hud();coach();const fresh=!load('learned',false);show(`<h1>Family Beach Day</h1><p>Lunch is at 12:00. Every minute you spend getting ready is a minute less at the beach.</p>
