@@ -176,6 +176,25 @@ def test_controllers(browser, errors):
     page.screenshot(path=OUT / "controller-coop.png")
 
 
+# Drops someone on every spot in the house, even inside furniture, and sees whether they can walk to the doormat.
+TRAPS = """r => { FBD.start(false); const F = FBD, mat = { x: 620, y: 645 }, stuck = [];
+  for (let x = 6; x < 720; x += 6) for (let y = 6; y < 720; y += 6) {
+    const o = { x, y, f: 1, step: 0 }; F.slide(o, r); let n = 0;
+    while (n < 900 && Math.hypot(o.x - mat.x, o.y - mat.y) > 15) { F.walk(o, mat, 122, 1 / 30, r); n++ }
+    if (n === 900) stuck.push([x, y, Math.round(o.x), Math.round(o.y)]) }
+  return stuck }"""
+
+
+def test_traps(browser, errors):
+    page = open_page(browser, errors)
+    page.add_init_script("window.requestAnimationFrame = () => 0")
+    page.goto(URL)
+    page.evaluate(SEED, 0)
+    for who, r in (("kids", 13), ("parents", 17)):
+        stuck = page.evaluate(TRAPS, r)
+        check(f"traps: {who} can walk out of every spot in the house", not stuck, f"{len(stuck)} stuck {stuck[:8]}")
+
+
 def test_embedded(browser, errors):
     """Some viewers show the page in a sandboxed frame that forbids controllers and storage."""
     page = open_page(browser, errors, viewport={"width": 1000, "height": 900})
@@ -244,7 +263,7 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get("CHROME"))
         for test in (test_coop_keyboard, test_solo_rounds, test_phone,
-                     test_controllers, test_embedded, test_helper, test_music):
+                     test_controllers, test_traps, test_embedded, test_helper, test_music):
             # Name tests on the command line to run only those, e.g. "helper music".
             if not sys.argv[1:] or test.__name__.removeprefix("test_") in sys.argv[1:]:
                 test(browser, errors)

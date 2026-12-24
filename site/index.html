@@ -103,7 +103,9 @@ const DOORS=[150,380,600],GAP=44,WALLY=262,MAT={x:540,y:590,w:165,h:115},BAG={x:
 const wall=[[0,0,720,12],[0,708,720,12],[0,0,12,720],[708,0,12,720],[290,0,12,274],[470,0,12,274]];
 {let x=0;for(const d of DOORS){wall.push([x,WALLY,d-GAP-x,12]);x=d+GAP}wall.push([x,WALLY,720-x,12])}
 const furn=[[24,24,74,112],[200,20,78,44],[312,20,60,42],[494,20,202,46],[230,440,190,66],[24,330,52,150]];
-const solid=wall.concat(furn);
+// What blocks people: the furniture above, stretched to the wall behind it so nobody can wedge into the gap.
+const block=[[12,12,86,124],[200,12,90,52],[302,12,70,50],[482,12,226,54],[230,440,190,66],[12,330,64,150]];
+const solid=wall.concat(block);
 const room=o=>o.y>WALLY+6?3:o.x<296?0:o.x<476?1:2;
 const SPOT=[[130,180],[230,110],[60,200],[250,220],[330,200],[430,190],[520,190],[660,200],[600,110],[130,400],[150,560],[320,350],[320,570],[470,360],[640,330],[660,480],[480,560],[220,650]];
 
@@ -178,7 +180,8 @@ function start(coop){
 
 /* ---------- movement ---------- */
 function slide(o,r){for(const[x,y,w,h]of S.mode==='prep'?solid:[]){const cx=clamp(o.x,x,x+w),cy=clamp(o.y,y,y+h),dx=o.x-cx,dy=o.y-cy,d=Math.hypot(dx,dy);
-  if(d<r){if(d>.01){o.x=cx+dx/d*r;o.y=cy+dy/d*r}else o.y=y+h/2<o.y?y+h+r:y-r}}
+  if(d<r){if(d>.01){o.x=cx+dx/d*r;o.y=cy+dy/d*r}else{ // right inside: leave by the nearest side that is open floor
+   const outs=[[x-r,o.y],[x+w+r,o.y],[o.x,y-r],[o.x,y+h+r]].filter(([a,b])=>a>r&&b>r&&a<W-r&&b<W-r&&!solid.some(q=>a>q[0]-r+1&&a<q[0]+q[2]+r-1&&b>q[1]-r+1&&b<q[1]+q[3]+r-1)).sort((a,b)=>Math.hypot(a[0]-o.x,a[1]-o.y)-Math.hypot(b[0]-o.x,b[1]-o.y));if(outs[0])[o.x,o.y]=outs[0]}}}
  o.x=clamp(o.x,r+4,W-r-4);o.y=clamp(o.y,S.mode==='beach'?170:r+4,W-r-4)}
 function via(o,t){if(S.mode!=='prep')return t;const a=room(o),b=room(t);if(a===b)return t;
  if(a<3){const d=DOORS[a];return Math.abs(o.x-d)>24&&o.y<WALLY-10?{x:d,y:232}:{x:d,y:304}}
@@ -530,7 +533,7 @@ const hot=window.claude&&window.claude.hot;function boot(d){if(d&&d.S&&d.S.mode!
 if(hot&&hot.snapshot)hot.snapshot(()=>({S}));
 hot&&hot.ready?hot.ready(boot):boot(hot&&hot.data);
 /* handle for automated play-testing */
-window.FBD={get S(){return S},start,step,swap,freeze,act,prompt,via,draw,hud,keys:()=>keys,stick,stop(){paused=true},T,practice,coach,get tips(){return tips},btn,padKind,band,MU};
+window.FBD={get S(){return S},start,step,swap,freeze,act,prompt,via,draw,hud,keys:()=>keys,stick,stop(){paused=true},T,practice,coach,get tips(){return tips},btn,padKind,band,MU,slide,walk,solid,MAT};
 }
 </script>
 </body>
