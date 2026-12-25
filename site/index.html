@@ -58,6 +58,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row button{flex:1;color:#fff;background:var(--coral);min-height:54px}.row button+button{background:var(--blue)}
 .row .wide{flex:1 0 100%}.row.opts{margin-top:10px}.row.opts button{min-height:44px;padding:8px;font-size:15px;background:#e7f3f3;color:var(--deep)}
 #box button:focus-visible,.padnav #box button:focus{outline:5px solid #ffb800;outline-offset:2px}
+#box .line{margin:0 0 6px;padding:7px 12px;border-radius:12px;background:#fff0cf}#box .line+.small{margin-top:12px}
 .small{font-size:14px;color:#46656f}
 .star{display:flex;gap:10px;align-items:center;margin:6px 0}.star svg{width:34px;flex:none}
 #touch{display:none;height:150px;flex:none;justify-content:space-between;align-items:center;gap:8px}
@@ -153,14 +154,27 @@ function band(c,out,n,t,d,beachy){const bar=Math.floor(n/8)%32,i=n%8,part=bar>>3
   else voice(c,out,t,f*.94,len,'sawtooth',.2,{to:f,band:1500,vib:.014})}
  if(bar%8===3&&i===5)[quack,honk,quack,honk][part](c,out,t);
  if(bar%8===7&&i===5)[boing,quack,whistle,boing][part](c,out,t)}
-const MU={on:load('music',true),n:0,next:0,bus:null,lp:null};
+/* The losing tune: a sorry trombone, then the same band playing as if it has just been told the news. */
+const mel=s=>s.split(' '),SAD=[['Cm',mel('g4 - d#5 - d5 - c5 -')],['Cm',mel('g4 - - . g4 g4 g4 .')],['Fm',mel('g#4 - f5 - d#5 - d5 -')],['Fm',mel('c5 - - - . . . .')],
+ ['G',mel('b4 - d5 - g5 - f5 -')],['G',mel('d#5 - d5 - b4 - g4 .')],['Cm',mel('c5 - d#5 - g4 - c5 -')],['Cm',mel('c5 - - - . . . .')]];
+Object.assign(CHORD,{Cm:['c3','g2','d#4','g4','c5'],Fm:['f2','c3','f4','g#4','c5']});
+function sadBand(c,out,n,t,d){
+ if(n<8){const w=['a#3','','a3','','g#3','','g3',''][n];if(w)for(let k=0,last=n===6,f=hz(w);k<(last?5:1);k++)voice(c,out,t+k*d*.42,f*(1-k*.015),last?d*.5:d*1.7,'sawtooth',.3,{to:f*(last?.96-k*.015:.93),band:last?600+k%2*500:750,vib:.02});return}
+ if(n<12)return;n-=12;const bar=Math.floor(n/8)%8,i=n%8,[ch,m]=SAD[bar],[lo,hi,...tri]=CHORD[ch];
+ if(i%4===0){const f=hz(i?hi:lo);voice(c,out,t,f*1.05,d*1.7,'triangle',.3,{to:f*.97});voice(c,out,t,f*2,d,'square',.025)}
+ if(i%4===2)for(const x of tri)voice(c,out,t,hz(x),d*.6,'square',.022,{to:hz(x)*.97});
+ const x=m[i];if(x!=='-'&&x!=='.'){let l=1;while(m[i+l]==='-')l++;voice(c,out,t,hz(x)*1.04,d*l*.95,'sawtooth',.2,{to:hz(x)*(l>2?.92:.99),band:1200,vib:.028})}
+ if(bar===3&&i===5)voice(c,out,t,1300,.9,'sine',.1,{to:260,vib:.03}); // the slide whistle gives up
+ if(bar===7&&i>4)quack(c,out,t)}
+const MU={sad:false,on:load('music',true),n:0,next:0,bus:null,lp:null};
 function musicTick(){if(!ac||ac.state!=='running')return;const t=ac.currentTime,on=MU.on&&!muted;
  if(!MU.bus){MU.bus=ac.createGain();MU.bus.gain.value=0;MU.lp=ac.createBiquadFilter();MU.lp.type='lowpass';MU.bus.connect(MU.lp).connect(ac.destination)}
  // The band freezes with the kids, and plays "next door" while the game is paused.
- MU.bus.gain.setTargetAtTime(!on||S&&S.freeze>0?0:paused?.3:.6,t,.04);MU.lp.frequency.setTargetAtTime(paused?1100:12000,t,.08);
+ MU.bus.gain.setTargetAtTime(!on||S&&S.freeze>0?0:paused&&!MU.sad?.3:.6,t,.04);MU.lp.frequency.setTargetAtTime(paused&&!MU.sad?1100:12000,t,.08);
  if(!on)return;if(MU.next<t)MU.next=t+.06;
- while(MU.next<t+.25){const beachy=!!S&&S.mode==='beach',late=S&&S.mode==='prep'?clamp((S.t/T.day-.6)/.4,0,1):0,d=60/(beachy?138:164+late*44)/2;band(ac,MU.bus,MU.n++,MU.next,d,beachy);MU.next+=d}}
+ while(MU.next<t+.25){if(MU.sad){sadBand(ac,MU.bus,MU.n++,MU.next,.33);MU.next+=.33;continue}const beachy=!!S&&S.mode==='beach',late=S&&S.mode==='prep'?clamp((S.t/T.day-.6)/.4,0,1):0,d=60/(beachy?138:164+late*44)/2;band(ac,MU.bus,MU.n++,MU.next,d,beachy);MU.next+=d}}
 setInterval(musicTick,60);
+function tune(sad){if(MU.sad!==sad)Object.assign(MU,{sad,n:0,next:0})}
 function setMusic(v){MU.on=v;save('music',v);wake()}
 const pop=(x,y,text,c='#07475a')=>pops.push({x,y,text,c,t:1.5});
 
@@ -176,7 +190,7 @@ function start(coop){
   kids:KIDS.map((k,i)=>({x:i?230:120,y:i?170:200,f:1,mood:80,suit:false,cream:false,snack:false,p:{},want:pick(['banana','crackers']),by:null,heldT:0,cry:0,wait:1,tx:200,ty:200,go:0,
    potty:0,pottyAt:rnd(38,95),pref:-1,prefT:rnd(15,30),dash:0,prank:rnd(16,24),task:null,item:null,prob:null,starT:2,step:0,grip:0})),
   dog:{x:80,y:600,f:1,tx:80,ty:600,go:3,item:null,step:0}};
- document.body.classList.toggle('co',coop);pops=[];hide();paused=false;hud();coach();fit();
+ document.body.classList.toggle('co',coop);pops=[];tune(false);hide();paused=false;hud();coach();fit();
 }
 
 /* ---------- movement ---------- */
@@ -184,9 +198,21 @@ function slide(o,r){for(const[x,y,w,h]of S.mode==='prep'?solid:[]){const cx=clam
   if(d<r){if(d>.01){o.x=cx+dx/d*r;o.y=cy+dy/d*r}else{ // right inside: leave by the nearest side that is open floor
    const outs=[[x-r,o.y],[x+w+r,o.y],[o.x,y-r],[o.x,y+h+r]].filter(([a,b])=>a>r&&b>r&&a<W-r&&b<W-r&&!solid.some(q=>a>q[0]-r+1&&a<q[0]+q[2]+r-1&&b>q[1]-r+1&&b<q[1]+q[3]+r-1)).sort((a,b)=>Math.hypot(a[0]-o.x,a[1]-o.y)-Math.hypot(b[0]-o.x,b[1]-o.y));if(outs[0])[o.x,o.y]=outs[0]}}}
  o.x=clamp(o.x,r+4,W-r-4);o.y=clamp(o.y,S.mode==='beach'?170:r+4,W-r-4)}
-function via(o,t){if(S.mode!=='prep')return t;const a=room(o),b=room(t);if(a===b)return t;
- if(a<3){const d=DOORS[a];return Math.abs(o.x-d)>24&&o.y<WALLY-10?{x:d,y:232}:{x:d,y:304}}
- const d=DOORS[b];return Math.abs(o.x-d)>24?{x:d,y:304}:{x:d,y:222}}
+/* Where to head next on the way to t. A doorway is its own zone: whoever is in one carries on through it,
+   because calling it room one frame and hall the next makes people dither on the threshold. */
+const inDoor=o=>o.y>WALLY-22&&o.y<WALLY+30?DOORS.findIndex(d=>Math.abs(o.x-d)<GAP):-1;
+function via(o,t){return S.mode==='prep'?roundSofa(o,throughDoors(o,t)):t}
+function throughDoors(o,t){const a=room(o),b=room(t),n=inDoor(o);
+ if(n>=0)return inDoor(t)===n?t:{x:DOORS[n],y:b===n?222:304};
+ if(a===b)return t;
+ if(a<3){const d=DOORS[a];return{x:d,y:Math.abs(o.x-d)>24?232:304}}
+ const d=DOORS[b];return{x:d,y:Math.abs(o.x-d)>24?304:222}}
+/* The sofa stands in the middle of the hall: if it is in the way, go by whichever corner is the shortest detour. */
+const SOFA=block[4];
+function crosses(a,b,m){let lo=0,hi=1;for(const[p,q,s,l]of[[a.x,b.x,SOFA[0]-m,SOFA[2]+2*m],[a.y,b.y,SOFA[1]-m,SOFA[3]+2*m]]){const d=q-p;if(Math.abs(d)<1e-6){if(p<=s||p>=s+l)return false;continue}
+  const u=(s-p)/d,v=(s+l-p)/d;lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v))}return lo<hi}
+function roundSofa(o,t){if(o.y<WALLY+30||!crosses(o,t,12))return t;const[x,y,w,h]=SOFA,m=22;
+ return[[x-m,y-m],[x+w+m,y-m],[x-m,y+h+m],[x+w+m,y+h+m]].map(([x,y])=>({x,y})).filter(c=>dist(o,c)>4&&!crosses(o,c,12)).map(c=>({c,d:dist(o,c)+dist(c,t)+(crosses(c,t,12)?200:0)})).sort((a,b)=>a.d-b.d)[0]?.c||t}
 function walk(o,t,sp,dt,r){const v=via(o,t),dx=v.x-o.x,dy=v.y-o.y,d=Math.hypot(dx,dy);if(d<3)return true;const m=Math.min(d,sp*dt),ox=o.x,oy=o.y;
  o.x+=dx/d*m;o.y+=dy/d*m;slide(o,r);if(Math.hypot(o.x-ox,o.y-oy)<m*.3){const s=(o.sd=o.sd||(R()<.5?1:-1));o.x+=-dy/d*m*s;o.y+=dx/d*m*s;slide(o,r)}
  if(Math.abs(dx)>4)o.f=Math.sign(dx);o.step+=dt*sp/16;return dist(o,t)<14}
@@ -294,11 +320,23 @@ function beachStep(dt){
   if((k.starT-=dt)<0){k.starT=1.5;k.mood=Math.min(100,k.mood+1.5);S.stars.push({x:k.x+rnd(-45,45),y:clamp(k.y+rnd(10,60),190,680),t:6})}});
  S.stars.forEach(s=>{s.t-=dt;if(S.par.some(p=>dist(p,s)<46)){s.t=0;S.joy+=10;beep(660+R()*300,.09,'sine',1200,.08);pop(s.x,s.y-20,'+10','#c23a26')}});S.stars=S.stars.filter(s=>s.t>0)}
 const doneCount=()=>S.kids.reduce((a,k)=>a+k.suit+k.cream+k.snack,0)+S.packed.length;
-function finish(){const made=S.mode==='beach',happy=Math.round((S.kids[0].mood+S.kids[1].mood)/2),n=doneCount(),st=[made&&S.left>=T.starBeach,made&&n===10,made&&happy>=T.starHappy];
- S.mode='end';coach();if(made)S.joy+=S.left;const key='fbd-best-'+(S.coop?'co':'solo');let best=0;try{best=+localStorage.getItem(key)||0;if(S.joy>best)localStorage.setItem(key,S.joy)}catch(e){}
+/* Lunch came and nobody left the house. */
+const LOST=[[['Zip','Are we at the beach yet?'],['Coral','This is the hallway, sweetie.'],['Zip','It is a bad beach.']],
+ [['Pockets','I unpacked the bag for you!'],['Blue','Oh no. When?'],['Pockets','The whole time.']],
+ [['Blue','We can still have a lovely day at home.'],['Zip','I put sunscreen on the sofa.'],['Coral','So. Lunch, anyone?']],
+ [['Coral','You have the car keys, right?'],['Blue','I thought you had the car keys.'],['Dog','Burp.']],
+ [['Zip','I can hear the sea!'],['Blue','That is the toilet, buddy.'],['Pockets','I put the towels in it.']]];
+function lost(){S.mode='end';S.left=0;S.t=T.day;coach();hud();for(const k of S.kids)k.cry=1;draw();tune(true);if(!MU.on)bad();
+ const c={Zip:'#8a5a00',Pockets:'#7a3fc0',Coral:'#c23a26',Blue:'#1f5fc4',Dog:'#7a4a2b'},n=S.packed.length;
+ show(`<h1>Beach day is toast</h1><p>It is 12:00. The bag has ${n||'none'} of the 4 things in it, and the beach has none of you.</p>`
+ +pick(LOST).map(([who,line])=>`<p class="line"><b style="color:${c[who]}">${who}:</b> ${line}</p>`).join('')
+ +'<p class="small">Tip: you can leave before every job is done. A messy beach day beats a tidy hallway.</p><div class="row"><button id="menu">Sigh. Back to the menu</button></div>');
+ const at=performance.now(),b=$('#menu');b.focus();b.onclick=()=>{if(performance.now()-at>900)menu()}} // ignore a button still being mashed when time ran out
+function finish(){if(S.mode==='prep')return lost();const happy=Math.round((S.kids[0].mood+S.kids[1].mood)/2),n=doneCount(),st=[S.left>=T.starBeach,n===10,happy>=T.starHappy];
+ S.mode='end';coach();S.joy+=S.left;const key='fbd-best-'+(S.coop?'co':'solo');let best=0;try{best=+localStorage.getItem(key)||0;if(S.joy>best)localStorage.setItem(key,S.joy)}catch(e){}
  const row=(ok,b,s)=>`<div class="star"><svg viewBox="0 0 24 24"><path d="M12 1.5l3.2 6.9 7.5.9-5.5 5.1 1.4 7.4L12 18.1l-6.6 3.7 1.4-7.4L1.300 9.300l7.500-.9z" fill="${ok?'#ffc21a':'#e0d6c0'}"/></svg><div><b>${b}</b><br><span class="small">${s}</span></div></div>`;
- const c=st.filter(Boolean).length;made?good():bad();
- show(`<h1>${!made?'It is lunchtime':c===3?'Legendary morning':c?'You made it!':'Well, you saw the sea'}</h1><p>${made?`Lunch o'clock. You scored <b>${S.joy} joy</b>${S.joy>best?', a new best':`. Best: ${best}`}.`:'Nobody left the house. Try leaving before everything is done.'}</p>`
+ const c=st.filter(Boolean).length;good();
+ show(`<h1>${c===3?'Legendary morning':c?'You made it!':'Well, you saw the sea'}</h1><p>Lunch o'clock. You scored <b>${S.joy} joy</b>${S.joy>best?', a new best':`. Best: ${best}`}.</p>`
  +row(st[0],'Most beach time',`${S.left} minutes, ${T.starBeach} for the star`)+row(st[1],'Best prepared',`${n} of 10 jobs done`)+row(st[2],'Happiest kids',`${happy}% mood, ${T.starHappy}% for the star`)
  +`<div class="row" style="margin-top:14px"><button id="again">Play again</button><button id="menu">Menu</button></div>`);
  const co=S.coop;$('#again').onclick=()=>{wake();start(co)};$('#menu').onclick=menu}
@@ -433,7 +471,7 @@ function setOpts(){const m=$('#omusic'),h=$('#ohelp'),label=()=>{m.textContent='
 const padHow=()=>pads.map((q,n)=>{if(q.id<0)return'';const b=PADS[q.kind];return`<br><b>${b.name} (${PAR[n].name} in co-op):</b> left stick or D-pad to move, ${b.act} to act, ${b.swap} to swap, ${b.freeze} to freeze, ${b.pause} to pause.`}).join('')||(padsBlocked?'<br><b>Controller:</b> not allowed in this viewer. Open the game in its own browser tab to use one.':'<br><b>Controller:</b> pair it over Bluetooth, then press any button.');
 const how=()=>'<p class="small">'+(document.body.classList.contains('touch')?'Tap Act to grab, drop or pack. Hold Act to dress, feed or sunscreen. Tap it while moving to toss an item.'
  :'<b>Solo:</b> WASD or arrows to move, Space to act, Q to swap parent, E to shout Freeze!<br><b>Co-op:</b> Coral uses WASD and Space. Blue uses arrows and Enter.<br>Hold act to dress, feed or sunscreen. Tap it while moving to toss an item.')+padHow()+'</p>';
-function menu(){S=null;hud();coach();const fresh=!load('learned',false);show(`<h1>Family Beach Day</h1><p>Lunch is at 12:00. Every minute you spend getting ready is a minute less at the beach.</p>
+function menu(){S=null;tune(false);hud();coach();const fresh=!load('learned',false);show(`<h1>Family Beach Day</h1><p>Lunch is at 12:00. Every minute you spend getting ready is a minute less at the beach.</p>
 <ul><li>Swimsuit, sunscreen and the right snack for each kid</li><li>Four things on the list into the bag</li><li>Both kids on the doormat, together. You can leave any time.</li></ul>${how()}
 <div class="row"><button id="solo">Solo</button><button id="coop">Co-op</button><button id="learn" class="wide" style="background:#18795e">${fresh?'New here? Show me how':'Show me how to play'}</button></div>${opts}`);
  $('#solo').onclick=()=>{wake();start(false)};$('#coop').onclick=()=>{wake();start(true)};$('#learn').onclick=()=>{wake();practice()};setOpts();live(menu)}
@@ -534,7 +572,7 @@ const hot=window.claude&&window.claude.hot;function boot(d){if(d&&d.S&&d.S.mode!
 if(hot&&hot.snapshot)hot.snapshot(()=>({S}));
 hot&&hot.ready?hot.ready(boot):boot(hot&&hot.data);
 /* handle for automated play-testing */
-window.FBD={get S(){return S},start,step,swap,freeze,act,prompt,via,draw,hud,keys:()=>keys,stick,stop(){paused=true},T,practice,coach,get tips(){return tips},btn,padKind,band,MU,slide,walk,solid,MAT};
+window.FBD={get S(){return S},start,step,swap,freeze,act,prompt,via,draw,hud,keys:()=>keys,stick,stop(){paused=true},T,practice,coach,get tips(){return tips},btn,padKind,band,sadBand,MU,slide,walk,solid,MAT};
 }
 </script>
 </body>

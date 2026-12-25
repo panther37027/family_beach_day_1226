@@ -195,6 +195,45 @@ def test_traps(browser, errors):
         check(f"traps: {who} can walk out of every spot in the house", not stuck, f"{len(stuck)} stuck {stuck[:8]}")
 
 
+SHAKES = """() => { let shakes = 0; const S = FBD.S, all = [...S.kids, S.dog];
+  const log = all.map(() => ({ f: [], x: [], y: [] })), last = all.map(() => ({}));
+  for (let n = 0; n < 6000 && S.mode === 'prep'; n++) { const was = all.map(o => [o.x, o.y]); FBD.step(1 / 60);
+    all.forEach((o, i) => { const now = { f: o.f, x: o.x - was[i][0], y: o.y - was[i][1] };
+      for (const k of ['f', 'x', 'y']) { if (Math.abs(now[k]) < .2) continue; const s = Math.sign(now[k]), t = log[i][k];
+        if (last[i][k] && last[i][k] !== s) { t.push(n); if (t.filter(m => m > n - 60).length >= 5) shakes++ }
+        last[i][k] = s } }) }
+  return shakes }"""
+
+
+def test_shaking(browser, errors):
+    page = open_page(browser, errors)
+    page.add_init_script("window.requestAnimationFrame = () => 0")
+    page.goto(URL)
+    shakes = 0
+    for i in range(20):
+        page.evaluate(SEED, i)
+        page.evaluate("FBD.start(false)")
+        shakes += page.evaluate(SHAKES)
+    check("shaking: nobody turns back and forth five times in a second", shakes == 0, f"{shakes} times")
+
+
+def test_lost(browser, errors):
+    page = open_page(browser, errors, viewport={"width": 1000, "height": 900})
+    page.goto(URL)
+    page.click("#solo")
+    page.wait_for_timeout(300)
+    page.evaluate("FBD.S.t = FBD.T.day - .1")
+    page.locator("text=Beach day is toast").wait_for()
+    page.keyboard.press("Space")
+    check("lost: mashing act does not skip the screen", page.is_visible("text=Beach day is toast"))
+    page.wait_for_timeout(1000)
+    check("lost: the sad tune plays", page.evaluate("FBD.MU.sad && FBD.MU.n") > 2)
+    page.screenshot(path=OUT / "lost.png")
+    page.keyboard.press("Enter")
+    check("lost: advancing goes to the main menu", page.is_visible("#solo") and page.evaluate("FBD.S") is None)
+    check("lost: the happy tune is back", page.evaluate("FBD.MU.sad") is False)
+
+
 def test_embedded(browser, errors):
     """Some viewers show the page in a sandboxed frame that forbids controllers and storage."""
     page = open_page(browser, errors, viewport={"width": 1000, "height": 900})
@@ -240,15 +279,16 @@ def test_music(browser, errors):
     page = open_page(browser, errors)
     page.goto(URL)
     r = page.evaluate("""async () => { const out = {};
-      for (const beachy of [false, true]) { const d = .18, c = new OfflineAudioContext(1, 44100 * d * 258, 44100);
-        for (let n = 0; n < 256; n++) FBD.band(c, c.destination, n, n * d, d, beachy);
+      for (const tune of ['house', 'beach', 'sad']) { const d = .18, c = new OfflineAudioContext(1, 44100 * d * 258, 44100);
+        for (let n = 0; n < 256; n++) tune === 'sad' ? FBD.sadBand(c, c.destination, n, n * d, d)
+          : FBD.band(c, c.destination, n, n * d, d, tune === 'beach');
         const b = (await c.startRendering()).getChannelData(0); let peak = 0, quiet = 0;
         for (let s = 0; s + 44100 < b.length; s += 44100) { let e = 0;
           for (let i = s; i < s + 44100; i++) { e += b[i] * b[i]; peak = Math.max(peak, Math.abs(b[i])) }
           if (Math.sqrt(e / 44100) < .01) quiet++ }
-        out[beachy ? 'beach' : 'house'] = { peak: +peak.toFixed(2), quiet } }
+        out[tune] = { peak: +peak.toFixed(2), quiet } }
       return out }""")
-    check("music: both tunes play throughout without clipping",
+    check("music: all three tunes play throughout without clipping",
           all(t["quiet"] == 0 and 0.1 < t["peak"] * 0.6 < 0.95 for t in r.values()), json.dumps(r))
     page.click("#solo")
     page.wait_for_timeout(600)
@@ -266,7 +306,7 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get("CHROME"))
         for test in (test_coop_keyboard, test_solo_rounds, test_phone,
-                     test_controllers, test_traps, test_embedded, test_helper, test_music):
+                     test_controllers, test_traps, test_shaking, test_lost, test_embedded, test_helper, test_music):
             # Name tests on the command line to run only those, e.g. "helper music".
             if not sys.argv[1:] or test.__name__.removeprefix("test_") in sys.argv[1:]:
                 test(browser, errors)
