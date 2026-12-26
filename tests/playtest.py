@@ -52,7 +52,7 @@ FOLLOW = """([maxSteps, practice]) => { const F = FBD, S = F.S; let cool = 0, st
     F.act(0, hold); F.step(1 / 30);
   }
   F.stick[0].x = F.stick[0].y = 0; F.act(0, false);
-  return { mode: S.mode, left: S.left, joy: S.joy, tut: S.tut, packed: S.packed.length,
+  return { mode: S.mode, left: S.left, joy: S.joy, tut: S.tut, packed: S.packed.length, built: S.built, rides: S.rides,
     prep: S.kids.map(k => [k.suit, k.cream, k.snack]), seen: practice ? seen : seen.slice(-4) } }"""
 
 failures = []
@@ -273,6 +273,61 @@ def test_helper(browser, errors):
         r = page.evaluate(FOLLOW, [16000, False])
         check(f"helper round {i}: its advice gets everyone to the beach",
               r["mode"] == "end" and r["left"] > 0, json.dumps(r))
+        check(f"helper round {i}: its advice builds a castle and rides waves", r["built"] > 0 and r["rides"] > 1,
+              f"{r['built']} built, {r['rides']} ridden")
+
+
+# Goes straight to the beach with every job done, and nothing left to go wrong.
+AT_BEACH = """coop => { FBD.start(coop); const S = FBD.S; S.packed = [...S.list]; S.t = 60;
+  for (const k of S.kids) Object.assign(k, { suit: true, cream: true, snack: true, mood: 60 });
+  FBD.toBeach(); S.waveT = .5 }"""
+# Holds act (or taps it, for a tap job) beside a spot until something is true, and returns the seconds it took.
+DO = """([i, at, tap, until]) => { const F = FBD, S = F.S, p = S.par[i], ok = new Function('S', 'p', 'return ' + until);
+  if (at) { p.x = at[0]; p.y = at[1] } let n = 0;
+  for (; n < 900 && !ok(S, p); n++) { const a = F.prompt(i); if (tap ? a && a.tap === tap : n === 0) { F.act(S.coop ? i : 0, false); F.act(S.coop ? i : 0, true) }
+    F.step(1 / 30) }
+  F.act(S.coop ? i : 0, false); return n < 900 ? n / 30 : null }"""
+
+
+def test_beach(browser, errors):
+    page = open_page(browser, errors, viewport={"width": 1000, "height": 900})
+    page.add_init_script("window.requestAnimationFrame = () => 0")
+    page.goto(URL)
+    page.evaluate(SEED, 0)
+
+    def do(i, at, tap, until):
+        return page.evaluate(DO, [i, at, tap, until])
+
+    page.evaluate(AT_BEACH, False)
+    for n in range(4):
+        dug = do(0, [520, 305], None, "p.sand")
+        built = do(0, [560, 490], None, f"S.loads === {n + 1}")
+        check(f"castle: load {n + 1} is dug and built", dug is not None and built is not None, f"{dug}s, {built}s")
+    check("castle: four loads finish it", page.evaluate("FBD.S.built") == 1)
+    check("castle: it scores joy", page.evaluate("FBD.S.joy") >= 140)
+
+    page.evaluate(AT_BEACH, False)
+    check("board: can be picked up", do(0, [110, 318], "board", "p.board") is not None)
+    page.evaluate("Object.assign(FBD.S.kids[0], { x: 150, y: 330, wait: 9 }); FBD.S.kids[1].x = 600")
+    check("board: a kid hops on", do(0, None, "aboard", "S.kids[0].on === 0") is not None)
+    page.evaluate("FBD.S.joy = 0; FBD.S.stars = []; FBD.S.kids[0].mood = 50")
+    check("board: catches a wave", do(0, [200, 80], "ride", "p.ride") is not None)
+    page.evaluate("for (let i = 0; i < 12; i++) FBD.step(1 / 30); FBD.draw()")
+    page.screenshot(path=OUT / "boarding.png")
+    check("board: rides it to the sand", do(0, None, None, "!p.ride && S.rides === 1") is not None)
+    r = page.evaluate("({ joy: FBD.S.joy, kid: FBD.S.kids[0] })")
+    check("board: scores joy, cheers the kid up and lets them off",
+          r["joy"] > 0 and r["kid"]["mood"] > 60 and r["kid"]["on"] is None, json.dumps(r["joy"]))
+    check("board: can be put down on the sand", do(0, [300, 420], "unboard", "!p.board") is not None)
+    page.evaluate("Object.assign(FBD.S.par[0], { x: 300, y: 0 }); FBD.slide(FBD.S.par[0], 17)")
+    check("board: nobody goes deep without one", page.evaluate("FBD.S.par[0].y") >= 170)
+
+    page.evaluate(AT_BEACH, True)
+    board = do(0, [110, 318], "board", "p.board")
+    sand = do(1, [520, 305], None, "p.sand")
+    check("beach co-op: one boards while the other digs", board is not None and sand is not None)
+    page.evaluate("FBD.S.loads = 7; FBD.S.built = 1; Object.assign(FBD.S.par[0], { x: 260, y: 90 }); FBD.draw()")
+    page.screenshot(path=OUT / "beach-coop.png")
 
 
 def test_music(browser, errors):
@@ -306,7 +361,7 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get("CHROME"))
         for test in (test_coop_keyboard, test_solo_rounds, test_phone,
-                     test_controllers, test_traps, test_shaking, test_lost, test_embedded, test_helper, test_music):
+                     test_controllers, test_traps, test_shaking, test_lost, test_embedded, test_helper, test_beach, test_music):
             # Name tests on the command line to run only those, e.g. "helper music".
             if not sys.argv[1:] or test.__name__.removeprefix("test_") in sys.argv[1:]:
                 test(browser, errors)

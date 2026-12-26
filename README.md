@@ -18,6 +18,13 @@ Tap act to grab, drop or pack. Hold it to dress, feed or sunscreen. Tap it while
 
 M turns the music on or off.
 
+### At the beach
+
+Collect starfish and fix whatever you skipped at home. In between:
+
+- **Boogie boarding:** tap act to grab a board, and again beside a kid to take them along. Paddle out and tap act just as a wave reaches you, then steer into the starfish on the way in. Good timing, a longer ride and a kid on board all score more.
+- **Sand castles:** hold act at the wet sand to dig, then at the flag to build. Four loads finish a castle, and there is room for three. Digging is faster if you packed the bucket, or if it wasn't on the list, and kids nearby help you build.
+
 ### Controllers
 
 Pair the controller in your device's Bluetooth settings (USB works too), then press any button on the game's page to join. Xbox, PlayStation, Switch Pro and Joy-Con controllers are recognised, and the game shows their own button names. A single Joy-Con is held sideways. Either of two controllers can play solo; in co-op the first to join is Coral and the second is Blue, and the keyboard still works alongside.
@@ -30,7 +37,7 @@ Pair the controller in your device's Bluetooth settings (USB works too), then pr
 
 The whole game is `site/index.html`, with no build step. Open it in a browser to play.
 
-Bots play ten solo rounds, follow the walkthrough and the helper's advice to the end, and check co-op, phone, controllers and music:
+Bots play ten solo rounds, follow the walkthrough and the helper's advice to the end, and check the beach games, co-op, phone, controllers and music:
 
 ```sh
 pip install -r tests/requirements.txt
