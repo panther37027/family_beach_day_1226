@@ -23,6 +23,7 @@
      if(a&&a.hold){hold=true;F.act(0,true);return}return goTo(p,S.kids[ki])}
    if(cry>=0){if(a&&a.hold==='hug'){F.act(0,true);hold=true;return}return goTo(p,S.kids[cry])}
    if(pot>=0){if(a&&a.tap==='lift'&&a.kid===pot)return tap();return goTo(p,S.kids[pot])}
+   if(S.mess[0]){if(a&&a.hold==='mop'){F.act(0,true);hold=true;return}return goTo(p,S.mess[0])}
    let want=-1;const find=f=>S.items.findIndex(it=>!it.gone&&it.by==null&&f(it));
    if(!S.leaving){for(const k of S.kids)if(want<0&&!k.snack)want=find(it=>it.k===k.want);
     S.kids.forEach((k,i)=>{if(want<0&&!k.suit)want=find(it=>it.k==='suit'&&it.kid===i)});
