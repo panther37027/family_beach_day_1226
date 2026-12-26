@@ -14,9 +14,11 @@ A frantic browser game for one player, or two on the same screen. Get two wander
 | Phone | Thumbstick | Act button | Swap and Freeze! buttons |
 | Controller | Left stick or D-pad | Bottom or right button | Left button swaps, top button shouts "Freeze!", Start or + pauses |
 
-Tap act to grab, drop or pack. Hold it to dress, feed or sunscreen. Tap it while moving to toss an item.
+Tap act to grab, drop or pack. Hold it to dress, feed, sunscreen or mop. Tap it while moving to toss an item.
 
 M turns the music on or off.
+
+If a kid does not reach the toilet in time, they leave a puddle. Somebody has to mop it up, with empty hands, before the family can leave.
 
 ### Controllers
 
