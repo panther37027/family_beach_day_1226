@@ -14,16 +14,18 @@ A frantic browser game for one player, or two on the same screen. Get two wander
 | Phone | Thumbstick | Act button | Swap and Freeze! buttons |
 | Controller | Left stick or D-pad | Bottom or right button | Left button swaps, top button shouts "Freeze!", Start or + pauses |
 
-Tap act to grab, drop or pack. Hold it to dress, feed or sunscreen. Tap it while moving to toss an item.
+Tap act to grab, drop or pack. Hold it to dress, feed, sunscreen or mop. Tap it while moving to toss an item.
 
 M turns the music on or off.
+
+If a kid does not reach the toilet in time, they leave a puddle. Somebody has to mop it up, with empty hands, before the family can leave.
 
 ### At the beach
 
 Collect starfish and fix whatever you skipped at home. In between:
 
 - **Boogie boarding:** tap act to grab a board, and again beside a kid to take them along. Paddle out and tap act just as a wave reaches you, then steer into the starfish on the way in. Good timing, a longer ride and a kid on board all score more.
-- **Sand castles:** hold act at the wet sand to dig, then at the flag to build. Four loads finish a castle, and there is room for three. Digging is faster if you packed the bucket, or if it wasn't on the list, and kids nearby help you build.
+- **Sand castles:** hold act at the wet sand to dig, then at the flag to build. Four loads finish a castle, and there is room for three. Kids nearby help you build. Digging is slower if the bucket was on your list and you left it at home.
 
 ### Controllers
 

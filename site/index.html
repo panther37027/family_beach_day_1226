@@ -89,7 +89,7 @@ const $=s=>document.querySelector(s),W=720,R=()=>Math.random(),rnd=(a,b)=>a+R()*
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* ---------- tuning: change these to rebalance the game ---------- */
-const T={day:225,beachSpeed:1,speed:190,carry:.76,suit:2.4,cream:4.2,snack:1.8,hug:2.2,fix:2.2,held:2,idle:.45,wrong:.5,
+const T={day:225,beachSpeed:1,speed:190,carry:.76,suit:2.4,cream:4.2,snack:1.8,hug:2.2,fix:2.2,mop:2.6,held:2,idle:.45,wrong:.5,
  freeze:3,freezeWait:22,potty:22,cry:14,doorWait:8,leave:1.2,starBeach:70,starHappy:80,
  wave:70,waveGap:3.2,ride:[10,20,35],kidRide:20,dig:.7,pat:.9,load:10,castle:100,star:2.5};
 const KIDS=[{name:'Zip',trait:'the Runner',speed:122,squirm:9,hair:'#7a3b12',shirt:'#ffc21a',suit:'#ff7a1a'},
@@ -188,7 +188,7 @@ function start(coop){
  PACK.forEach((k,i)=>add(k,...spots[i]));
  add('suit',215,82,0);add('suit',258,82,1);add('cream',345,78);
  add('banana',520,84);add('crackers',570,84);add('banana',620,84);add('crackers',670,84);
- S={mode:'prep',coop,t:0,act:0,freeze:0,fcd:0,leave:0,joy:0,left:0,list:[...PACK].sort(()=>R()-.5).slice(0,4),packed:[],items,stars:[],probs:[],
+ S={mode:'prep',coop,t:0,act:0,freeze:0,fcd:0,leave:0,joy:0,left:0,list:[...PACK].sort(()=>R()-.5).slice(0,4),packed:[],items,mess:[],stars:[],probs:[],
   par:[{x:330,y:400,f:1,hold:null,prog:0,step:0},{x:400,y:400,f:-1,hold:null,prog:0,step:0}],
   kids:KIDS.map((k,i)=>({x:i?230:120,y:i?170:200,f:1,mood:80,suit:false,cream:false,snack:false,p:{},want:pick(['banana','crackers']),by:null,heldT:0,cry:0,wait:1,tx:200,ty:200,go:0,
    potty:0,pottyAt:rnd(38,95),pref:-1,prefT:rnd(15,30),dash:0,prank:rnd(16,24),task:null,item:null,prob:null,starT:2,step:0,grip:0})),
@@ -230,8 +230,9 @@ function prompt(i){
    const mate=S.kids.some(k=>k.on===i),q=!mate&&near.find(o=>o.k.on==null);return q?{tap:'aboard',kid:q.n,label:'Take '+KIDS[q.n].name+' boarding'}:{tap:'unboard',label:'Put down, or paddle out'}}
   const plot=PLOT[S.built],by=plot&&dist(p,plot)<66;
   if(p.sand)return by?{hold:'pat',dur:T.pat/(1+.5*builders().length),label:'Hold: build the castle'}:{tap:'dump',label:'Drop the sand'};
-  if(plot&&dist(p,WET)<56)return{hold:'dig',dur:T.dig*(S.list.includes('bucket')&&!S.packed.includes('bucket')?2:1),label:S.packed.includes('bucket')?'Hold: fill the bucket':'Hold: dig wet sand'};
-  const b=S.boards.findIndex(b=>b.by==null&&dist(p,b)<56);if(b>=0)return{tap:'board',board:b,label:'Grab the boogie board'};
+  const b=S.boards.findIndex(b=>b.by==null&&dist(p,b)<56);
+  if(plot&&dist(p,WET)<56&&!(b>=0&&dist(p,S.boards[b])<dist(p,WET)))return{hold:'dig',dur:T.dig*(S.list.includes('bucket')&&!S.packed.includes('bucket')?2:1),label:S.packed.includes('bucket')?'Hold: fill the bucket':'Hold: dig wet sand'};
+  if(b>=0)return{tap:'board',board:b,label:'Grab the boogie board'};
   return by?{label:'Bring wet sand here'}:null}
  if(p.hold&&p.hold.kid!=null)return{tap:'put',label:inMat(p)?'Put down at door':'Put down'};
  if(p.hold){const it=S.items[p.hold.item];
@@ -243,20 +244,23 @@ function prompt(i){
   if(PACK.includes(it.k)&&dist(p,BAG)<64)return S.list.includes(it.k)?{tap:'pack',label:'Pack '+NOUN[it.k]}:{tap:'drop',label:'Not on the list'};
   const mv=p.mx||p.my;return{tap:'drop',label:(mv?'Toss ':'Drop ')+NOUN[it.k]}}
  const c=near.find(o=>o.k.cry);if(c)return{hold:'hug',kid:c.n,dur:T.hug,label:'Hold: hug '+KIDS[c.n].name};
- const opt=near.filter(o=>o.k.by==null).map(o=>o.k.item!=null?{d:o.d-20,tap:'grab',item:o.k.item,label:'Take back '+NOUN[S.items[o.k.item].k]}:{d:o.d,tap:'lift',kid:o.n,label:'Pick up '+KIDS[o.n].name});
+ const opt=S.mess.map(m=>({d:dist(p,m)-21,hold:'mop',mess:m,dur:T.mop,label:'Hold: mop up'})).filter(o=>o.d<37);
+ near.filter(o=>o.k.by==null).map(o=>o.k.item!=null?{d:o.d-20,tap:'grab',item:o.k.item,label:'Take back '+NOUN[S.items[o.k.item].k]}:{d:o.d-(o.k.potty?60:0),tap:'lift',kid:o.n,label:'Pick up '+KIDS[o.n].name}).forEach(o=>opt.push(o));
  S.items.forEach((it,n)=>{if(it.gone||it.by!=null||it.kidBy!=null)return;const d=dist(p,it);if(d<52)opt.push({d:d-6,tap:'grab',item:n,label:it.dog?'Get '+NOUN[it.k]+' off the dog':'Grab '+(it.k==='suit'?whose(it.kid)+' suit':NOUN[it.k])})});
  return opt.sort((a,b)=>a.d-b.d)[0]||null}
 
 /* ---------- beach play: boogie boards and sand castles ---------- */
+const seaside=()=>Object.assign(S,{waves:[20],waveT:T.waveGap,boards:RACK.map(b=>({...b,by:null})),loads:0,built:0,rides:0});
 const builders=()=>S.kids.filter(k=>!k.prob&&k.on==null&&PLOT[S.built]&&dist(k,PLOT[S.built])<110);
 const cheer=(k,n)=>k.mood=Math.min(100,k.mood+n);
 function hopOff(i){S.kids.forEach((k,n)=>{if(k.on!==i)return;k.on=null;k.x=S.par[i].x+(n?34:-34);k.y=Math.max(SHORE+14,S.par[i].y);slide(k,13);k.wait=1.2;k.go=0})}
 function beachTap(a,p,i){
  if(a.tap==='board'){S.boards[a.board].by=i;p.board=true;beep(440,.07,'triangle',620)}
- if(a.tap==='unboard'){const b=S.boards.find(b=>b.by===i);b.by=null;b.x=p.x;b.y=Math.max(SHORE+40,p.y);p.board=false;hopOff(i);beep(260,.06)}
+ if(a.tap==='unboard'){const b=S.boards.find(b=>b.by===i);b.by=null;b.x=p.x;b.y=Math.max(SHORE+40,p.y);if(dist(b,WET)<85)b.x=WET.x-85; // never on top of the wet sand
+  p.board=false;hopOff(i);beep(260,.06)}
  if(a.tap==='aboard'){S.kids[a.kid].on=i;pop(p.x,p.y-70,'Paddle out!');beep(520,.12,'triangle',780)}
  if(a.tap==='dump'){p.sand=false;beep(200,.08)}
- if(a.tap==='ride'){const d=Math.min(...S.waves.map(y=>Math.abs(y-p.y))),q=d<10?2:d<22?1:0;p.ride={q,from:p.y};pop(p.x,p.y-70,['Wobbly!','Good one!','Perfect!'][q]);beep(300,.5,'sine',900,.09);
+ if(a.tap==='ride'){const d=Math.min(...S.waves.map(y=>Math.abs(y-p.y))),q=d<10?2:d<22?1:0;p.ride={q,from:p.y};pop(p.x,p.y-94,['Wobbly!','Good one!','Perfect!'][q]);beep(300,.5,'sine',900,.09);
   // Starfish to steer for, zigzagging in front of the board.
   const side=p.x>W/2?-1:1;for(let y=p.y+45,n=1;y<SHORE;y+=45,n++)S.stars.push({x:clamp(p.x+side*(n%2?85:15),50,W-50),y,t:4})}}
 function land(p,i){const far=clamp((SHORE-p.ride.from)/150,.2,1),k=S.kids.find(k=>k.on===i),j=Math.round((T.ride[p.ride.q]+(k?T.kidRide:0))*far/5)*5;p.ride=null;S.rides++;S.joy+=j;good();pop(p.x,p.y-60,(k?'Wheee! +':'Whoosh! +')+j,'#c23a26');if(k)cheer(k,12);hopOff(i)}
@@ -293,15 +297,16 @@ function step(dt){
  if(S.tut==null)S.t+=dt*(prep?1:T.beachSpeed);S.freeze=Math.max(0,S.freeze-dt);S.fcd=Math.max(0,S.fcd-dt);
  if(S.t>=T.day)return finish();
  S.par.forEach((p,i)=>{
-  const ctl=S.coop||i===S.act,v=ctl?input(S.coop?i:-1):{x:0,y:0};p.mx=v.x;p.my=v.y;
+  const ctl=S.coop||i===S.act,v=ctl?input(S.coop?i:-1):{x:0,y:0};p.mx=v.x;p.my=v.y;p.mop=false;
   const m=Math.hypot(v.x,v.y);if(m>.1){const s=T.speed*(p.hold&&p.hold.kid!=null||p.sand||p.board?T.carry+(p.board?.1:0):1)*dt;p.x+=v.x*s;if(!p.ride)p.y+=v.y*s;if(Math.abs(v.x)>.2)p.f=Math.sign(v.x);p.step+=dt*12*m;slide(p,17)}
   const a=prompt(i),on=ctl?down[S.coop?i:0]:true;p.busy=0;
-  if(a&&a.hold&&a.kid!=null&&on){const k=S.kids[a.kid],mine=k.pref<0||k.pref===i;let r=(ctl?1:T.idle)*(mine||a.hold==='fix'?1:T.wrong)*(k.by!=null?T.held:1);
+  if(a&&a.hold==='mop'&&on){const m=a.mess;p.mop=true;p.busy=m.done+=dt*(ctl?1:T.idle)/a.dur;if(m.done>=1){S.mess=S.mess.filter(q=>q!==m);good();pop(m.x,m.y-30,'Squeaky clean!')}}
+  else if(a&&a.hold&&a.kid!=null&&on){const k=S.kids[a.kid],mine=k.pref<0||k.pref===i;let r=(ctl?1:T.idle)*(mine||a.hold==='fix'?1:T.wrong)*(k.by!=null?T.held:1);
    k.p[a.hold]=(k.p[a.hold]||0)+dt*r/a.dur;p.busy=k.p[a.hold];k.wait=Math.max(k.wait,.12);
    if(k.by==null&&!S.freeze&&a.hold!=='hug'&&a.hold!=='fix'){k.grip+=dt;if(k.grip>(a.kid?2.1:1.5)){k.grip=0;k.wait=0;k.dash=.9;k.go=0;aim(k);pop(k.x,k.y-60,'Wriggle!');beep(700,.12,'sine',1100)}}
    if(k.p[a.hold]>=1)done(a.hold,a.kid,i)}
   // Digging and building keep their progress until the parent starts the other job.
-  if(a&&a.hold&&a.kid==null&&on){if(p.job!==a.hold){p.job=a.hold;p.done=0}p.done+=dt*(ctl?1:T.idle)/a.dur;p.busy=p.done;if(p.done>=1)worked(a.hold,p)}
+  if(a&&(a.hold==='dig'||a.hold==='pat')&&on){if(p.job!==a.hold){p.job=a.hold;p.done=0}p.done+=dt*(ctl?1:T.idle)/a.dur;p.busy=p.done;if(p.done>=1)worked(a.hold,p)}
   if(p.hold&&p.hold.kid!=null){const k=S.kids[p.hold.kid];k.x=p.x+p.f*14;k.y=p.y-6;k.f=p.f}
  });
  prep?prepStep(dt):beachStep(dt);
@@ -318,7 +323,7 @@ function prepStep(dt){
   if(k.prefT<0){if(k.pref<0){k.pref=R()<.5?0:1;k.prefT=11}else{k.pref=-1;k.prefT=rnd(18,32)}}
   if(!k.potty&&S.t>k.pottyAt&&k.pottyAt>0&&!k.cry){k.potty=T.potty;k.pottyAt=0;bad()}
   if(k.potty>0){if(dist(k,POT)<72){k.potty=0;k.mood=Math.min(100,k.mood+12);good();pop(k.x,k.y-60,'Phew!')}
-   else if((k.potty-=dt)<=0){k.potty=0;k.mood-=20;bad();pop(k.x,k.y-60,'Too late!','#ff5d47');if(k.suit){k.suit=false;const it=S.items.find(o=>o.k==='suit'&&o.kid===n);it.gone=false;it.by=null;it.x=n?258:215;it.y=82;it.loose=false}}}
+   else if((k.potty-=dt)<=0){k.potty=0;k.mood-=20;S.mess.push({x:k.x,y:k.y+12,done:0});bad();pop(k.x,k.y-60,'Too late!','#ff5d47');if(k.suit){k.suit=false;const it=S.items.find(o=>o.k==='suit'&&o.kid===n);it.gone=false;it.by=null;it.x=n?258:215;it.y=82;it.loose=false}}}
   if(k.by!=null){k.heldT+=dt;k.mood-=dt*1.4;if(k.heldT>D.squirm){const p=S.par[k.by];letGo(p);k.wait=0;k.dash=.8;pop(k.x,k.y-60,'Escaped!');beep(700,.12,'sine',1100)}}
   if(k.mood<=0&&!k.cry){k.mood=0;k.cry=T.cry;if(k.by!=null)letGo(S.par[k.by]);if(k.item!=null)dropKid(k);k.task=null;bad()}
   if(k.cry>0){k.cry-=dt;if(k.cry<=0){k.cry=0;k.mood=35}return}
@@ -338,13 +343,14 @@ function prepStep(dt){
  else{const j=S.items.findIndex(it=>it.loose&&!it.gone&&it.by==null&&it.kidBy==null&&it.fly<=0&&dist(it,g)<190);
   if(j>=0&&g.go<4){if(walk(g,S.items[j],105,dt,13)||dist(g,S.items[j])<24){g.item=j;S.items[j].dog=true;g.go=0;beep(180,.12,'square',140,.07)}}
   else if(g.go<0||walk(g,{x:g.tx,y:g.ty},60,dt,13)){const s=pick(SPOT);g.tx=s[0];g.ty=s[1];g.go=rnd(3,7)}}
- const ready=S.kids.every(k=>inMat(k)&&!k.cry)&&(S.coop?S.par.every(inMat):inMat(S.par[S.act])||S.par.some(inMat));
+ // Nobody leaves a puddle behind: every one must be mopped up before the family can go.
+ const ready=!S.mess.length&&S.kids.every(k=>inMat(k)&&!k.cry)&&(S.coop?S.par.every(inMat):inMat(S.par[S.act])||S.par.some(inMat));
  S.leave=ready?S.leave+dt:0;if(S.leave>T.leave)toBeach();
 }
 function dropKid(k){const it=S.items[k.item];it.kidBy=null;it.loose=true;k.item=null}
 function toBeach(){S.left=Math.round((T.day-S.t)/T.day*180);S.mode='beach';S.probs=[];S.freeze=0;good();
  S.par.forEach((p,i)=>{p.x=300+i*110;p.y=560;p.hold=null;p.prog=0});
- Object.assign(S,{waves:[20],waveT:T.waveGap,boards:RACK.map(b=>({...b,by:null})),loads:0,built:0,rides:0});
+ seaside();
  S.kids.forEach((k,n)=>{Object.assign(k,{x:320+n*90,y:480,by:null,cry:0,potty:0,wait:0,go:0,pref:-1,task:null,item:null,p:{},mood:Math.min(100,k.mood+12)});for(const j of['cream','suit','snack'])if(!k[j])S.probs.push([j,n])});
  if(S.tut!=null){S.probs=[['hats',0]];S.nextP=.5;down=[false,false];hud();return}
  S.list.forEach(j=>{if(!S.packed.includes(j))S.probs.push([j,R()<.5?0:1])});S.probs.sort(()=>R()-.5);S.nextP=2.5;down=[false,false];hud()}
@@ -352,7 +358,7 @@ function beachStep(dt){
  if((S.waveT-=dt)<0){S.waveT=T.waveGap;S.waves.push(0)}
  S.waves=S.waves.map(y=>y+T.wave*dt).filter(y=>y<SHORE+14);
  S.par.forEach((p,i)=>{if(p.ride){p.y+=T.wave*1.15*dt;if(p.y>SHORE+12)land(p,i)}
-  else if(p.board){p.wet=Math.max(0,(p.wet||0)-dt);if(p.y<SHORE&&!p.wet&&S.waves.some(y=>y>p.y+4&&y<p.y+14)){p.wet=3;p.y=Math.min(SHORE-4,p.y+24);pop(p.x,p.y-60,'Splash! Missed it');beep(500,.2,'sine',180,.06)}}
+  else if(p.board){p.wet=Math.max(0,(p.wet||0)-dt);if(p.y<SHORE&&!p.wet&&S.waves.some(y=>y>p.y+4&&y<p.y+14)){p.wet=3;p.y=Math.min(SHORE-4,p.y+24);pop(p.x,p.y-94,'Splash! Missed it');beep(500,.2,'sine',180,.06)}}
   for(const k of S.kids)if(k.on===i){const sea=p.y<SHORE;k.x=p.x+(sea?0:p.f*30);k.y=p.y+(sea?12:4);k.f=p.f;if(!sea&&(p.mx||p.my))k.step+=dt*12}});
  S.nextP-=dt;if(S.nextP<0&&S.probs.length){const j=S.probs.findIndex(([,n])=>{const k=S.kids[n];return!k.prob&&!(k.on!=null&&S.par[k.on].ride)});if(j>=0){const[pr,n]=S.probs.splice(j,1)[0];S.kids[n].prob=pr;S.nextP=rnd(5,9);bad()}}
  S.kids.forEach((k,n)=>{if(k.prob){k.mood=Math.max(0,k.mood-dt*3);return}if(k.on!=null)return;
@@ -388,7 +394,7 @@ function beachJob(p,i,A,free,kids,nm){const at=PLOT[S.built];
  if(p.ride)return{t:'Steer left and right into the starfish.',at:null,ids:['board']};
  if(p.board){if(p.y<SHORE)return p.y>110?{t:'Paddle out. A longer ride is worth more.',at:{x:p.x,y:80},ids:['board']}:{t:`Tap ${A} just as the wave reaches you.`,at:null,ids:['board']};
   const mate=S.kids.some(k=>k.on===i),q=!mate&&kids(k=>k.on==null)[0];
-  if(at&&!mate&&S.tut==null&&free('castle')&&S.rides>=5*S.built&&!(q&&dist(p,q.k)<60))return{t:`Time for another castle. Tap ${A} to put the board down.`,at:null,ids:['castle']};
+  if(at&&!mate&&S.tut==null&&free('castle')&&S.rides>=5*S.built)return q&&dist(p,q.k)<60?{t:'Time for another castle. Head for the wet sand.',at:WET,ids:['castle']}:{t:`Time for another castle. Tap ${A} to put the board down.`,at:null,ids:['castle']};
   return q?{t:`Tap ${A} beside ${nm(q.n)} to take them boarding.`,at:q.k,ids:['board','k'+q.n]}:{t:'Paddle out into the waves.',at:{x:p.x,y:80},ids:['board']}}
  if(p.sand&&at)return{t:`Hold ${A} at the flag to build the castle.`,at,ids:['castle']};
  const lesson=S.tut!=null?S.tut:-1;if(lesson>=0&&lesson<10)return null;
@@ -416,6 +422,7 @@ function advise(i,skip=[]){
   const verb=it.k==='suit'?'dress':it.k==='cream'?'sunscreen':'feed';return{t:`Hold ${A} beside ${nm(o.n)} to ${verb} them.`,at:o.k,ids:[(verb==='feed'?'snack':it.k)+(it.k==='cream'?'':o.n)]}}
  const cry=kids(k=>k.cry)[0];if(cry)return{t:`${nm(cry.n)} is melting down. Hold ${A} beside them for a hug.`,at:cry.k,ids:['k'+cry.n]};
  const pot=kids(k=>k.potty)[0];if(pot)return{t:`${nm(pot.n)} needs the toilet! Tap ${A} to pick them up.`,at:pot.k,ids:['k'+pot.n]};
+ const mess=S.mess.filter(m=>free('mess'+S.mess.indexOf(m))).sort(near)[0];if(mess)return{t:`Hold ${A} beside the puddle to mop it up. Nobody can leave until it is gone.`,at:mess,ids:['mess'+S.mess.indexOf(mess)]};
  if(!go){let held=null;const fetch=(id,f)=>{if(!free(id))return null;const all=S.items.filter(it=>!it.gone&&f(it)),it=all.filter(it=>it.by==null&&free('i'+S.items.indexOf(it))).sort(near)[0];if(!it&&all.length)held=all[0];
    return it?{t:it.dog?`The dog has ${own(it)}. Tap ${A} to get it back.`:it.kidBy!=null?`${nm(it.kidBy)} took ${own(it)}. Tap ${A} to take it back.`:`Tap ${A} to grab ${own(it)}.`,at:it,ids:[id,'i'+S.items.indexOf(it)]}:null};
   for(const[n,k]of S.kids.entries()){const a=!k.snack&&fetch('snack'+n,it=>it.k===k.want);if(a)return a}
@@ -440,7 +447,7 @@ const LESSONS=[
  {tip:'Pack only what is on the Bag card. Tap while moving to toss.',ok:()=>S.packed.length===4},
  {say:i=>`Press ${btn('swap',i)} to swap to the other parent.`,tip:'If one parent carries a kid, the other gets them ready twice as fast.',ok:()=>S.act===1},
  {say:i=>`Press ${btn('freeze',i)} to shout Freeze!`,tip:'Kids stop for three seconds. Then you need to get your breath back.',ok:()=>S.freeze>0},
- {tip:'Both kids on the mat together. On a real day you can leave any time.',ok:()=>S.mode==='beach'},
+ {tip:'Both kids on the mat together. On a real day you can leave early, once any puddles are mopped up.',ok:()=>S.mode==='beach'},
  {tip:'Any job you skip at home turns into trouble at the beach.',ok:()=>!S.probs.length&&!S.kids.some(k=>k.prob)},
  {tip:'Collect three.',ok:()=>S.joy>=30},
  {tip:'Four loads make a castle. Kids nearby help you build faster.',ok:()=>S.loads>0},
@@ -449,7 +456,7 @@ function practice(){start(false);const[z,k]=S.kids;Object.assign(k,{suit:true,cr
  for(const it of S.items)if(it.k==='suit'&&it.kid===1||S.list.slice(0,3).includes(it.k))it.gone=true;S.packed=S.list.slice(0,3);z.x=200;z.y=330;S.tut=0;coach()}
 function lesson(){if(!LESSONS[S.tut].ok())return;if(S.tut===8)S.joy=0;S.tut++;coach();if(S.tut<LESSONS.length)return;
  S.tut=null;S.mode='end';tips=[];save('learned',true);good();
- show(`<h1>You're beach ready!</h1><p>That's every job. On a real morning the clock runs, tummies rumble, the dog steals things, and somebody will need the toilet.</p><p>${helper?'The helper stays on and points to the next job. Turn it off in the menu or the pause screen.':'Want arrows in a real game? Turn on the helper in the menu.'}</p><div class="row"><button id="again">Play solo</button><button id="menu">Menu</button></div>`);
+ show(`<h1>You're beach ready!</h1><p>That's every job. On a real morning the clock runs, tummies rumble, the dog steals things, and somebody will need the toilet. Miss it and there is a puddle to mop up before anyone can leave.</p><p>${helper?'The helper stays on and points to the next job. Turn it off in the menu or the pause screen.':'Want arrows in a real game? Turn on the helper in the menu.'}</p><div class="row"><button id="again">Play solo</button><button id="menu">Menu</button></div>`);
  $('#again').onclick=()=>{wake();start(false)};$('#menu').onclick=menu}
 
 /* The helper starts on for new players and off for anyone who already has a best score. */
@@ -529,7 +536,7 @@ const padHow=()=>pads.map((q,n)=>{if(q.id<0)return'';const b=PADS[q.kind];return
 const how=()=>'<p class="small">'+(document.body.classList.contains('touch')?'Tap Act to grab, drop or pack. Hold Act to dress, feed or sunscreen. Tap it while moving to toss an item.'
  :'<b>Solo:</b> WASD or arrows to move, Space to act, Q to swap parent, E to shout Freeze!<br><b>Co-op:</b> Coral uses WASD and Space. Blue uses arrows and Enter.<br>Hold act to dress, feed or sunscreen. Tap it while moving to toss an item.')+padHow()+'</p>';
 function menu(){S=null;tune(false);hud();coach();const fresh=!load('learned',false);show(`<h1>Family Beach Day</h1><p>Lunch is at 12:00. Every minute you spend getting ready is a minute less at the beach.</p>
-<ul><li>Swimsuit, sunscreen and the right snack for each kid</li><li>Four things on the list into the bag</li><li>Both kids on the doormat, together. You can leave any time.</li></ul>${how()}
+<ul><li>Swimsuit, sunscreen and the right snack for each kid</li><li>Four things on the list into the bag</li><li>Both kids on the doormat, together. You can leave any time, once any puddles are mopped up.</li></ul>${how()}
 <div class="row"><button id="solo">Solo</button><button id="coop">Co-op</button><button id="learn" class="wide" style="background:#18795e">${fresh?'New here? Show me how':'Show me how to play'}</button></div>${opts}`);
  $('#solo').onclick=()=>{wake();start(false)};$('#coop').onclick=()=>{wake();start(true)};$('#learn').onclick=()=>{wake();practice()};setOpts();live(menu)}
 let last='';
@@ -605,6 +612,7 @@ function person(o,r,top,hair,legs,big){const b=reduce?0:Math.abs(Math.sin(o.step
  const hr=big?13*r:15*r;ci(g,0,-20*r,hr,hair);el(g,o.f*2.500*r,-17*r,hr*.86,hr*.78,'#f2b88d');g.fillStyle=hair;g.beginPath();g.arc(0,-22*r,hr,3.25,6.18);g.fill();
  ci(g,o.f*4*r-4.500*r,-17*r,1.900*r,'#2b1a12');ci(g,o.f*4*r+4.500*r,-17*r,1.900*r,'#2b1a12');g.restore();return b}
 function mouth(o,r,up){g.strokeStyle='#7d2f1c';g.lineWidth=2;g.beginPath();const x=o.x+o.f*4*r,y=o.y-10*r;up?g.arc(x,y-3,4*r,.4,2.700):g.arc(x,y+3,4*r,3.500,5.900);g.stroke()}
+function mop(p){const x=p.x+p.f*24+(reduce?0:Math.sin(p.busy*40)*9),y=p.y+22;g.strokeStyle='#7a4a2b';g.lineWidth=5;g.lineCap='round';g.beginPath();g.moveTo(p.x+p.f*12,p.y-16);g.lineTo(x,y-6);g.stroke();for(let i=-2;i<3;i++)rr(g,x+i*5-3,y-8,6,14,3,i%2?'#dfe9ec':'#fff')}
 function txt(s,x,y,size,c,bgc){const f=Math.max(size,13/scale);g.font=`900 ${f}px Nunito,system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';const w=g.measureText(s).width;x=clamp(x,w/2+14,W-w/2-14);y=Math.max(y,f);if(bgc)rr(g,x-w/2-9,y-f*.72,w+18,f*1.440,f*.6,bgc);g.fillStyle=c;g.fillText(s,x,y+1);g.textBaseline='alphabetic'}
 function draw(){
  g.setTransform(cv.width/W,0,0,cv.width/W,0,0);const by=S&&(S.mode==='beach'||S.mode==='end'&&S.left>0);
@@ -615,10 +623,12 @@ function draw(){
   if(S.leave>0){g.strokeStyle='#ffd23f';g.lineWidth=9;g.strokeRect(MAT.x,MAT.y,MAT.w*Math.min(1,S.leave/T.leave),MAT.h)}
   ent.push([BAG.y,()=>{el(g,BAG.x+3,BAG.y+22,34,9,'rgba(70,35,15,.28)');g.strokeStyle='#07475a';g.lineWidth=5;g.beginPath();g.arc(BAG.x,BAG.y-14,17,3.200,6.200);g.stroke();S.packed.forEach((k,i)=>item(k,BAG.x-19+i*13,BAG.y-20,.75));rr(g,BAG.x-31,BAG.y-15,62,38,9,'#2bb8c4');rr(g,BAG.x-31,BAG.y-2,62,9,0,'#fff')}]);
   S.items.forEach(it=>{if(!it.gone)ent.push([it.y+(it.by!=null||it.kidBy!=null?22:0),()=>{const z=it.fly>0?Math.sin(it.fly/.38*3.140)*30:0;el(g,it.x+2,it.y+13,14,5,'rgba(70,35,15,.25)');item(it.k,it.x,it.y-z,1.150,it.kid)}])});
-  ent.push([S.dog.y,()=>{const d=S.dog,f=d.f;g.save();g.translate(d.x,d.y);g.scale(f,1);el(g,0,12,25,7,'rgba(70,35,15,.28)');rr(g,-17,2,6,12,3,'#8e5a34');rr(g,8,2,6,12,3,'#8e5a34');rr(g,-22,-12,38,20,10,'#c98752');g.strokeStyle='#c98752';g.lineWidth=6;g.lineCap='round';g.beginPath();g.moveTo(-20,-8);g.lineTo(-29,-20+(reduce?0:Math.sin(d.step*2)*4));g.stroke();ci(g,18,-14,11,'#c98752');rr(g,20,-14,14,9,4,'#e8b98a');ci(g,33,-12,3,'#2b1a12');ci(g,20,-17,2,'#2b1a12');el(g,11,-12,5,9,'#7a4a2b');g.restore()}])}
+  ent.push([S.dog.y,()=>{const d=S.dog,f=d.f;g.save();g.translate(d.x,d.y);g.scale(f,1);el(g,0,12,25,7,'rgba(70,35,15,.28)');rr(g,-17,2,6,12,3,'#8e5a34');rr(g,8,2,6,12,3,'#8e5a34');rr(g,-22,-12,38,20,10,'#c98752');g.strokeStyle='#c98752';g.lineWidth=6;g.lineCap='round';g.beginPath();g.moveTo(-20,-8);g.lineTo(-29,-20+(reduce?0:Math.sin(d.step*2)*4));g.stroke();ci(g,18,-14,11,'#c98752');rr(g,20,-14,14,9,4,'#e8b98a');ci(g,33,-12,3,'#2b1a12');ci(g,20,-17,2,'#2b1a12');el(g,11,-12,5,9,'#7a4a2b');g.restore()}]);
+  // Puddles lie flat on the floor, under everyone, and shrink as they are mopped.
+  S.mess.forEach(({x,y,done})=>{const s=1-done*.75;for(const[c,o]of[['#c99700',3],['#ffe53d',0]]){el(g,x,y,34*s+o,17*s+o,c);el(g,x-22*s,y+9*s,14*s+o,8*s+o,c);el(g,x+25*s,y-8*s,12*s+o,7*s+o,c)}el(g,x,y,33*s,16*s,'#ffe53d');el(g,x-10*s,y-6*s,10*s,3.500*s,'#fffbd0')})}
  if(by){surf();PLOT.forEach((q,n)=>{if(n<=S.built)ent.push([q.y+20,()=>castle(q.x,q.y,n<S.built?LOADS:S.loads%LOADS)])});S.boards.forEach((b,n)=>{if(b.by==null)ent.push([b.y+20,()=>board(b.x,b.y,PAR[n].c)])})}
  S.stars.forEach(s=>ent.push([s.y,()=>{g.save();g.translate(s.x,s.y);g.globalAlpha=Math.min(1,s.t);g.fillStyle='#ff8a1c';g.beginPath();for(let i=0;i<10;i++){const a=i*.6283-1.571,r=i%2?8:18;g.lineTo(Math.cos(a)*r,Math.sin(a)*r)}g.fill();ci(g,-3,-1,2,'#07475a');ci(g,4,-1,2,'#07475a');g.restore()}]));
- S.par.forEach((p,i)=>ent.push([p.y+(p.hold&&p.hold.kid!=null?-1:0),()=>{if(!S.coop&&i===S.act){g.strokeStyle='#fff';g.lineWidth=5;g.beginPath();g.ellipse(p.x,p.y+18,25,12,0,0,7);g.stroke()}const me=()=>{person(p,1.250,PAR[i].c,PAR[i].hair,'#07475a',true);mouth(p,1.250,true)};
+ S.par.forEach((p,i)=>ent.push([p.y+(p.hold&&p.hold.kid!=null?-1:0),()=>{if(!S.coop&&i===S.act){g.strokeStyle='#fff';g.lineWidth=5;g.beginPath();g.ellipse(p.x,p.y+18,25,12,0,0,7);g.stroke()}const me=()=>{person(p,1.250,PAR[i].c,PAR[i].hair,'#07475a',true);mouth(p,1.250,true);if(p.mop)mop(p)};
   if(by&&p.board){const c=PAR[S.boards.findIndex(b=>b.by===i)].c;if(p.y<SHORE){afloat(p,me);board(p.x,p.y+16,c,true);if(p.ride)for(let n=0;n<6;n++)ci(g,p.x-50+n*20,p.y+30+(n*7+Math.floor(p.y))%9,4,'#fff');
     else{const d=Math.min(...S.waves.filter(y=>y<p.y+10).map(y=>Math.abs(y-p.y)));if(d<100){g.strokeStyle=d<10?'#ffd23f':'#fff';g.lineWidth=5;g.beginPath();g.ellipse(p.x,p.y+14,50+d*.7,22+d*.4,0,0,7);g.stroke()}}}
    else{board(p.x-p.f*20,p.y-4,c);me()}}
@@ -633,8 +643,10 @@ function draw(){
   else if(k.pref>=0)txt('I want '+PAR[k.pref].name+'!',k.x,y,20,'#fff',PAR[k.pref].c);
   else if(!by&&!k.snack){ci(g,k.x+24,k.y-46,19,'#fff');ci(g,k.x+13,k.y-28,4,'#fff');item(k.want,k.x+24,k.y-45,.8)}
   if(S.freeze>0){g.strokeStyle='#19c3e6';g.lineWidth=5;g.beginPath();g.arc(k.x,k.y-4,32,0,7);g.stroke()}});
+ if(!by&&S.mode!=='end'){for(const m of S.mess)txt('Puddle!',m.x,m.y+34,18,'#07475a','#ffe53d');
+  if(S.mess.length&&S.kids.every(inMat)&&S.par.some(inMat))txt('Mop up the puddle first!',MAT.x+MAT.w/2,MAT.y-22,20,'#fff','#d63a24')}
  S.par.forEach((p,i)=>{if(S.mode==='end')return;if(p.busy){rr(g,p.x-34,p.y-74,68,13,6,'#07475a');rr(g,p.x-31,p.y-71,62*Math.min(1,p.busy),7,3,'#ffd23f')}
-  if(S.coop||i===S.act){const a=prompt(i);if(a)txt(a.label,p.x,p.y+47,18,'#07475a','rgba(255,255,255,.94)')}});
+  if(S.coop||i===S.act){const a=prompt(i);if(a)txt(a.label,p.x,by&&p.board&&p.y<SHORE?p.y-64:p.y+47,18,'#07475a','rgba(255,255,255,.94)')}});
  tips.forEach((a,i)=>{if(!a||!a.at||S.mode==='end')return;const p=S.par[i],o=a.at,c=PAR[i].c,b=reduce?0:Math.sin(performance.now()/160)*5,shape=(x,y,r,f)=>{g.save();g.translate(x,y);g.rotate(r);g.beginPath();g.moveTo(17,0);g.lineTo(-9,-14);g.lineTo(-9,14);g.closePath();g.lineJoin='round';g.lineWidth=7;g.strokeStyle='#fff';g.stroke();g.fillStyle=f;g.fill();g.restore()};
   g.strokeStyle=c;g.lineWidth=4;g.setLineDash([9,7]);g.beginPath();g.ellipse(o.x,o.y+8,34,22,0,0,7);g.stroke();g.setLineDash([]);
   shape(o.x,Math.max(26,o.y-(S.kids.includes(o)?92:44)+b),Math.PI/2,c);
@@ -644,7 +656,7 @@ function draw(){
 let pt=0,hc=0;
 function loop(t){pollPads();const dt=Math.min(.05,(t-pt)/1000);pt=t;if(!paused){step(dt);draw();if((hc+=dt)>.1){hc=0;hud();coach()}}requestAnimationFrame(loop)}
 const ro=new ResizeObserver(fit);ro.observe($('#stage'));if(document.fonts)document.fonts.ready.then(()=>{bg={};draw()});
-const hot=window.claude&&window.claude.hot;function boot(d){if(d&&d.S&&d.S.mode!=='end'){S=d.S;document.body.classList.toggle('co',S.coop);paused=false;pause();fit();hud()}else menu();requestAnimationFrame(loop)}
+const hot=window.claude&&window.claude.hot;function boot(d){if(d&&d.S&&d.S.mode!=='end'){S=d.S;S.mess=S.mess||[];if(S.mode==='beach'&&!S.boards)seaside();document.body.classList.toggle('co',S.coop);paused=false;pause();fit();hud()}else menu();requestAnimationFrame(loop)}
 if(hot&&hot.snapshot)hot.snapshot(()=>({S}));
 hot&&hot.ready?hot.ready(boot):boot(hot&&hot.data);
 /* handle for automated play-testing */

@@ -273,7 +273,7 @@ def test_helper(browser, errors):
         r = page.evaluate(FOLLOW, [16000, False])
         check(f"helper round {i}: its advice gets everyone to the beach",
               r["mode"] == "end" and r["left"] > 0, json.dumps(r))
-        check(f"helper round {i}: its advice builds a castle and rides waves", r["built"] > 0 and r["rides"] > 1,
+        check(f"helper round {i}: its advice builds castles and rides waves", r["built"] > 1 and r["rides"] > 1,
               f"{r['built']} built, {r['rides']} ridden")
 
 
@@ -319,6 +319,10 @@ def test_beach(browser, errors):
     check("board: scores joy, cheers the kid up and lets them off",
           r["joy"] > 0 and r["kid"]["mood"] > 60 and r["kid"]["on"] is None, json.dumps(r["joy"]))
     check("board: can be put down on the sand", do(0, [300, 420], "unboard", "!p.board") is not None)
+    do(0, [300, 420], "board", "p.board")
+    do(0, [520, 305], "unboard", "!p.board")
+    check("board: one left at the wet sand can be picked up again",
+          page.evaluate("""() => { const p = FBD.S.par[0], b = FBD.S.boards[0]; p.x = b.x; p.y = b.y; return FBD.prompt(0).tap }""") == "board")
     page.evaluate("Object.assign(FBD.S.par[0], { x: 300, y: 0 }); FBD.slide(FBD.S.par[0], 17)")
     check("board: nobody goes deep without one", page.evaluate("FBD.S.par[0].y") >= 170)
 
@@ -328,6 +332,48 @@ def test_beach(browser, errors):
     check("beach co-op: one boards while the other digs", board is not None and sand is not None)
     page.evaluate("FBD.S.loads = 7; FBD.S.built = 1; Object.assign(FBD.S.par[0], { x: 260, y: 90 }); FBD.draw()")
     page.screenshot(path=OUT / "beach-coop.png")
+
+
+def test_puddle(browser, errors):
+    page = open_page(browser, errors, viewport={"width": 1000, "height": 900})
+    page.add_init_script("window.requestAnimationFrame = () => 0")
+    page.goto(URL)
+    page.evaluate(SEED, 0)
+    r = page.evaluate("""() => { const F = FBD, out = {}; F.start(false); const S = F.S, k = S.kids[0];
+      S.kids[1].pottyAt = 0; k.x = 150; k.y = 400; k.pottyAt = 0; k.potty = .01; F.step(1 / 30);
+      out.puddles = S.mess.length;
+      const everyoneOnMat = () => { S.kids.forEach((k, i) => Object.assign(k, { x: 570 + i * 60, y: 650, wait: 9 }));
+        Object.assign(S.par[0], { x: 620, y: 620 }) };
+      for (let n = 0; n < 150; n++) { everyoneOnMat(); F.step(1 / 30) }
+      out.blocked = S.mode; F.draw(); return out }""")
+    page.screenshot(path=OUT / "puddle-blocks-door.png")
+    check("puddle: an accident leaves one", r["puddles"] == 1)
+    check("puddle: nobody can leave while it is there", r["blocked"] == "prep")
+    r = page.evaluate("""() => { const F = FBD, S = F.S, p = S.par[0], m = S.mess[0], out = {};
+      S.items.forEach(it => { it.x = 690; it.y = 300 }); Object.assign(p, { x: m.x - 30, y: m.y - 10 });
+      out.label = F.prompt(0).label; F.act(0, true);
+      for (let n = 0; n < 40; n++) F.step(1 / 30);
+      F.coach(); F.draw(); out.half = S.mess[0].done; return out }""")
+    page.screenshot(path=OUT / "puddle-mopping.png")
+    check("puddle: holding act mops it up", "mop" in r["label"] and 0.3 < r["half"] < 0.8, json.dumps(r))
+    r = page.evaluate("""() => { const F = FBD, S = F.S;
+      for (let n = 0; n < 60; n++) F.step(1 / 30); F.act(0, false); const left = S.mess.length;
+      for (let n = 0; n < 60 && S.mode === 'prep'; n++) {
+        S.kids.forEach((k, i) => Object.assign(k, { x: 570 + i * 60, y: 650, wait: 9 }));
+        Object.assign(S.par[0], { x: 620, y: 620 }); F.step(1 / 30) }
+      return { left, mode: S.mode } }""")
+    check("puddle: once it is gone the family can leave", r == {"left": 0, "mode": "beach"}, json.dumps(r))
+    # With no time to reach the toilet, both kids have an accident every round.
+    page.evaluate("FBD.T.potty = .2")
+    for i in range(ROUNDS):
+        page.evaluate(SEED, i)
+        r = page.evaluate(BOT, i)
+        check(f"puddle round {i}: accidents can be cleaned up in time", r["mode"] == "beach", json.dumps(r))
+        page.evaluate(SEED, i)
+        page.evaluate("FBD.start(false)")
+        r = page.evaluate(FOLLOW, [16000, False])
+        check(f"puddle helper round {i}: its advice still gets everyone to the beach",
+              r["mode"] == "end" and r["left"] > 0, json.dumps(r))
 
 
 def test_music(browser, errors):
@@ -361,7 +407,8 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get("CHROME"))
         for test in (test_coop_keyboard, test_solo_rounds, test_phone,
-                     test_controllers, test_traps, test_shaking, test_lost, test_embedded, test_helper, test_beach, test_music):
+                     test_controllers, test_traps, test_shaking, test_lost, test_embedded, test_helper, test_puddle,
+                     test_beach, test_music):
             # Name tests on the command line to run only those, e.g. "helper music".
             if not sys.argv[1:] or test.__name__.removeprefix("test_") in sys.argv[1:]:
                 test(browser, errors)
