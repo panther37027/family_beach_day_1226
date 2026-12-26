@@ -89,8 +89,9 @@ const $=s=>document.querySelector(s),W=720,R=()=>Math.random(),rnd=(a,b)=>a+R()*
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* ---------- tuning: change these to rebalance the game ---------- */
-const T={day:225,beachSpeed:2.5,speed:190,carry:.76,suit:2.4,cream:4.2,snack:1.8,hug:2.2,fix:2.2,mop:2.6,held:2,idle:.45,wrong:.5,
- freeze:3,freezeWait:22,potty:22,cry:14,doorWait:8,leave:1.2,starBeach:70,starHappy:80};
+const T={day:225,beachSpeed:1,speed:190,carry:.76,suit:2.4,cream:4.2,snack:1.8,hug:2.2,fix:2.2,mop:2.6,held:2,idle:.45,wrong:.5,
+ freeze:3,freezeWait:22,potty:22,cry:14,doorWait:8,leave:1.2,starBeach:70,starHappy:80,
+ wave:70,waveGap:3.2,ride:[10,20,35],kidRide:20,dig:.7,pat:.9,load:10,castle:100,star:2.5};
 const KIDS=[{name:'Zip',trait:'the Runner',speed:122,squirm:9,hair:'#7a3b12',shirt:'#ffc21a',suit:'#ff7a1a'},
             {name:'Pockets',trait:'the Unpacker',speed:88,squirm:13,hair:'#2b1a12',shirt:'#b06be0',suit:'#17a673'}];
 const whose=n=>KIDS[n].name+(KIDS[n].name.endsWith('s')?"'":"'s");
@@ -108,6 +109,8 @@ const furn=[[24,24,74,112],[200,20,78,44],[312,20,60,42],[494,20,202,46],[230,44
 // What blocks people: the furniture above, stretched to the wall behind it so nobody can wedge into the gap.
 const block=[[12,12,86,124],[200,12,90,52],[302,12,70,50],[482,12,226,54],[230,440,190,66],[12,330,64,150]];
 const solid=wall.concat(block);
+/* The beach: boogie boards on the left, sand castles on the right. A castle takes LOADS loads of wet sand. */
+const SHORE=222,RACK=[{x:110,y:318},{x:190,y:318}],WET={x:520,y:305},PLOT=[{x:560,y:445},{x:420,y:455},{x:655,y:560}],LOADS=4;
 const room=o=>o.y>WALLY+6?3:o.x<296?0:o.x<476?1:2;
 const SPOT=[[130,180],[230,110],[60,200],[250,220],[330,200],[430,190],[520,190],[660,200],[600,110],[130,400],[150,560],[320,350],[320,570],[470,360],[640,330],[660,480],[480,560],[220,650]];
 
@@ -197,7 +200,7 @@ function start(coop){
 function slide(o,r){for(const[x,y,w,h]of S.mode==='prep'?solid:[]){const cx=clamp(o.x,x,x+w),cy=clamp(o.y,y,y+h),dx=o.x-cx,dy=o.y-cy,d=Math.hypot(dx,dy);
   if(d<r){if(d>.01){o.x=cx+dx/d*r;o.y=cy+dy/d*r}else{ // right inside: leave by the nearest side that is open floor
    const outs=[[x-r,o.y],[x+w+r,o.y],[o.x,y-r],[o.x,y+h+r]].filter(([a,b])=>a>r&&b>r&&a<W-r&&b<W-r&&!solid.some(q=>a>q[0]-r+1&&a<q[0]+q[2]+r-1&&b>q[1]-r+1&&b<q[1]+q[3]+r-1)).sort((a,b)=>Math.hypot(a[0]-o.x,a[1]-o.y)-Math.hypot(b[0]-o.x,b[1]-o.y));if(outs[0])[o.x,o.y]=outs[0]}}}
- o.x=clamp(o.x,r+4,W-r-4);o.y=clamp(o.y,S.mode==='beach'?170:r+4,W-r-4)}
+ o.x=clamp(o.x,r+4,W-r-4);o.y=clamp(o.y,S.mode==='beach'?o.board?60:170:r+4,W-r-4)}
 /* Where to head next on the way to t. A doorway is its own zone: whoever is in one carries on through it,
    because calling it room one frame and hall the next makes people dither on the threshold. */
 const inDoor=o=>o.y>WALLY-22&&o.y<WALLY+30?DOORS.findIndex(d=>Math.abs(o.x-d)<GAP):-1;
@@ -221,7 +224,16 @@ const inMat=o=>o.x>MAT.x-8&&o.y>MAT.y-8;
 /* ---------- what the Act button would do right now ---------- */
 function prompt(i){
  const p=S.par[i],near=S.kids.map((k,n)=>({k,n,d:dist(p,k)})).filter(o=>o.d<58).sort((a,b)=>a.d-b.d);
- if(S.mode==='beach'){const o=near.find(o=>o.k.prob);return o?{hold:'fix',kid:o.n,dur:T.fix,label:PROB[o.k.prob][1]}:null}
+ if(S.mode==='beach'){if(p.ride)return{label:'Steer for the starfish!'};
+  const o=near.find(o=>o.k.prob);if(o)return{hold:'fix',kid:o.n,dur:T.fix,label:PROB[o.k.prob][1]};
+  if(p.board){if(p.y<SHORE)return S.waves.some(y=>Math.abs(y-p.y)<34)?{tap:'ride',label:'Ride it!'}:{label:'Wait for a wave'};
+   const mate=S.kids.some(k=>k.on===i),q=!mate&&near.find(o=>o.k.on==null);return q?{tap:'aboard',kid:q.n,label:'Take '+KIDS[q.n].name+' boarding'}:{tap:'unboard',label:'Put down, or paddle out'}}
+  const plot=PLOT[S.built],by=plot&&dist(p,plot)<66;
+  if(p.sand)return by?{hold:'pat',dur:T.pat/(1+.5*builders().length),label:'Hold: build the castle'}:{tap:'dump',label:'Drop the sand'};
+  const b=S.boards.findIndex(b=>b.by==null&&dist(p,b)<56);
+  if(plot&&dist(p,WET)<56&&!(b>=0&&dist(p,S.boards[b])<dist(p,WET)))return{hold:'dig',dur:T.dig*(S.list.includes('bucket')&&!S.packed.includes('bucket')?2:1),label:S.packed.includes('bucket')?'Hold: fill the bucket':'Hold: dig wet sand'};
+  if(b>=0)return{tap:'board',board:b,label:'Grab the boogie board'};
+  return by?{label:'Bring wet sand here'}:null}
  if(p.hold&&p.hold.kid!=null)return{tap:'put',label:inMat(p)?'Put down at door':'Put down'};
  if(p.hold){const it=S.items[p.hold.item];
   for(const{k,n}of near){const nm=KIDS[n].name;if(['suit','cream','banana','crackers'].includes(it.k)){
@@ -237,8 +249,31 @@ function prompt(i){
  S.items.forEach((it,n)=>{if(it.gone||it.by!=null||it.kidBy!=null)return;const d=dist(p,it);if(d<52)opt.push({d:d-6,tap:'grab',item:n,label:it.dog?'Get '+NOUN[it.k]+' off the dog':'Grab '+(it.k==='suit'?whose(it.kid)+' suit':NOUN[it.k])})});
  return opt.sort((a,b)=>a.d-b.d)[0]||null}
 
+/* ---------- beach play: boogie boards and sand castles ---------- */
+const seaside=()=>Object.assign(S,{waves:[20],waveT:T.waveGap,boards:RACK.map(b=>({...b,by:null})),loads:0,built:0,rides:0});
+const builders=()=>S.kids.filter(k=>!k.prob&&k.on==null&&PLOT[S.built]&&dist(k,PLOT[S.built])<110);
+const cheer=(k,n)=>k.mood=Math.min(100,k.mood+n);
+function hopOff(i){S.kids.forEach((k,n)=>{if(k.on!==i)return;k.on=null;k.x=S.par[i].x+(n?34:-34);k.y=Math.max(SHORE+14,S.par[i].y);slide(k,13);k.wait=1.2;k.go=0})}
+function beachTap(a,p,i){
+ if(a.tap==='board'){S.boards[a.board].by=i;p.board=true;beep(440,.07,'triangle',620)}
+ if(a.tap==='unboard'){const b=S.boards.find(b=>b.by===i);b.by=null;b.x=p.x;b.y=Math.max(SHORE+40,p.y);if(dist(b,WET)<85)b.x=WET.x-85; // never on top of the wet sand
+  p.board=false;hopOff(i);beep(260,.06)}
+ if(a.tap==='aboard'){S.kids[a.kid].on=i;pop(p.x,p.y-70,'Paddle out!');beep(520,.12,'triangle',780)}
+ if(a.tap==='dump'){p.sand=false;beep(200,.08)}
+ if(a.tap==='ride'){const d=Math.min(...S.waves.map(y=>Math.abs(y-p.y))),q=d<10?2:d<22?1:0;p.ride={q,from:p.y};pop(p.x,p.y-94,['Wobbly!','Good one!','Perfect!'][q]);beep(300,.5,'sine',900,.09);
+  // Starfish to steer for, zigzagging in front of the board.
+  const side=p.x>W/2?-1:1;for(let y=p.y+45,n=1;y<SHORE;y+=45,n++)S.stars.push({x:clamp(p.x+side*(n%2?85:15),50,W-50),y,t:4})}}
+function land(p,i){const far=clamp((SHORE-p.ride.from)/150,.2,1),k=S.kids.find(k=>k.on===i),j=Math.round((T.ride[p.ride.q]+(k?T.kidRide:0))*far/5)*5;p.ride=null;S.rides++;S.joy+=j;good();pop(p.x,p.y-60,(k?'Wheee! +':'Whoosh! +')+j,'#c23a26');if(k)cheer(k,12);hopOff(i)}
+function worked(kind,p){p.job=null;if(kind==='dig'){p.sand=true;beep(240,.12,'triangle',180);return}
+ const at=PLOT[S.built];p.sand=false;S.loads++;builders().forEach(k=>cheer(k,3));let j=T.load;
+ if(S.loads%LOADS===0){S.built++;j+=T.castle;S.kids.forEach(k=>cheer(k,10));good();pop(at.x,at.y-85,'What a castle! +'+j,'#c23a26')}
+ else{beep(420,.1,'triangle',640);pop(at.x,at.y-70,'+'+j,'#c23a26');
+  // Somebody always wants to help.
+  const k=S.kids.filter(k=>!k.prob&&k.on==null).sort((a,b)=>dist(a,at)-dist(b,at))[0];if(k){k.tx=at.x+(k.x<at.x?-58:58);k.ty=at.y+12;k.go=6;k.wait=0}}
+ S.joy+=j}
+
 function free(it){if(it.kidBy!=null){S.kids[it.kidBy].item=null;S.kids[it.kidBy].task=null}if(it.dog)S.dog.item=null;it.kidBy=null;it.dog=false}
-function press(i){const p=S.par[i],a=prompt(i);p.prog=0;if(!a||!a.tap)return;
+function press(i){const p=S.par[i],a=prompt(i);p.prog=0;if(!a||!a.tap)return;if(S.mode==='beach')return beachTap(a,p,i);
  if(a.tap==='grab'){const it=S.items[a.item];free(it);it.by=i;it.fly=0;p.hold={item:a.item};beep(440,.07,'triangle',620)}
  if(a.tap==='lift'){const k=S.kids[a.kid];k.by=i;k.heldT=0;k.task=null;p.hold={kid:a.kid};beep(330,.1,'triangle',500)}
  if(a.tap==='put'){letGo(p);beep(300,.08)}
@@ -263,13 +298,15 @@ function step(dt){
  if(S.t>=T.day)return finish();
  S.par.forEach((p,i)=>{
   const ctl=S.coop||i===S.act,v=ctl?input(S.coop?i:-1):{x:0,y:0};p.mx=v.x;p.my=v.y;p.mop=false;
-  const m=Math.hypot(v.x,v.y);if(m>.1){const s=T.speed*(p.hold&&p.hold.kid!=null?T.carry:1)*dt;p.x+=v.x*s;p.y+=v.y*s;if(Math.abs(v.x)>.2)p.f=Math.sign(v.x);p.step+=dt*12*m;slide(p,17)}
+  const m=Math.hypot(v.x,v.y);if(m>.1){const s=T.speed*(p.hold&&p.hold.kid!=null||p.sand||p.board?T.carry+(p.board?.1:0):1)*dt;p.x+=v.x*s;if(!p.ride)p.y+=v.y*s;if(Math.abs(v.x)>.2)p.f=Math.sign(v.x);p.step+=dt*12*m;slide(p,17)}
   const a=prompt(i),on=ctl?down[S.coop?i:0]:true;p.busy=0;
   if(a&&a.hold==='mop'&&on){const m=a.mess;p.mop=true;p.busy=m.done+=dt*(ctl?1:T.idle)/a.dur;if(m.done>=1){S.mess=S.mess.filter(q=>q!==m);good();pop(m.x,m.y-30,'Squeaky clean!')}}
-  else if(a&&a.hold&&on){const k=S.kids[a.kid],mine=k.pref<0||k.pref===i;let r=(ctl?1:T.idle)*(mine||a.hold==='fix'?1:T.wrong)*(k.by!=null?T.held:1);
+  else if(a&&a.hold&&a.kid!=null&&on){const k=S.kids[a.kid],mine=k.pref<0||k.pref===i;let r=(ctl?1:T.idle)*(mine||a.hold==='fix'?1:T.wrong)*(k.by!=null?T.held:1);
    k.p[a.hold]=(k.p[a.hold]||0)+dt*r/a.dur;p.busy=k.p[a.hold];k.wait=Math.max(k.wait,.12);
    if(k.by==null&&!S.freeze&&a.hold!=='hug'&&a.hold!=='fix'){k.grip+=dt;if(k.grip>(a.kid?2.1:1.5)){k.grip=0;k.wait=0;k.dash=.9;k.go=0;aim(k);pop(k.x,k.y-60,'Wriggle!');beep(700,.12,'sine',1100)}}
    if(k.p[a.hold]>=1)done(a.hold,a.kid,i)}
+  // Digging and building keep their progress until the parent starts the other job.
+  if(a&&(a.hold==='dig'||a.hold==='pat')&&on){if(p.job!==a.hold){p.job=a.hold;p.done=0}p.done+=dt*(ctl?1:T.idle)/a.dur;p.busy=p.done;if(p.done>=1)worked(a.hold,p)}
   if(p.hold&&p.hold.kid!=null){const k=S.kids[p.hold.kid];k.x=p.x+p.f*14;k.y=p.y-6;k.f=p.f}
  });
  prep?prepStep(dt):beachStep(dt);
@@ -313,14 +350,21 @@ function prepStep(dt){
 function dropKid(k){const it=S.items[k.item];it.kidBy=null;it.loose=true;k.item=null}
 function toBeach(){S.left=Math.round((T.day-S.t)/T.day*180);S.mode='beach';S.probs=[];S.freeze=0;good();
  S.par.forEach((p,i)=>{p.x=300+i*110;p.y=560;p.hold=null;p.prog=0});
+ seaside();
  S.kids.forEach((k,n)=>{Object.assign(k,{x:320+n*90,y:480,by:null,cry:0,potty:0,wait:0,go:0,pref:-1,task:null,item:null,p:{},mood:Math.min(100,k.mood+12)});for(const j of['cream','suit','snack'])if(!k[j])S.probs.push([j,n])});
  if(S.tut!=null){S.probs=[['hats',0]];S.nextP=.5;down=[false,false];hud();return}
  S.list.forEach(j=>{if(!S.packed.includes(j))S.probs.push([j,R()<.5?0:1])});S.probs.sort(()=>R()-.5);S.nextP=2.5;down=[false,false];hud()}
 function beachStep(dt){
- S.nextP-=dt;if(S.nextP<0&&S.probs.length){const j=S.probs.findIndex(q=>!S.kids[q[1]].prob);if(j>=0){const[pr,n]=S.probs.splice(j,1)[0];S.kids[n].prob=pr;S.nextP=rnd(3,5);bad()}}
- S.kids.forEach((k,n)=>{if(k.prob){k.mood=Math.max(0,k.mood-dt*3);return}
-  if((k.wait-=dt)<0){k.go-=dt;if(walk(k,{x:k.tx,y:k.ty},KIDS[n].speed,dt,13)||k.go<0){k.tx=rnd(60,660);k.ty=rnd(195,470);k.go=5;k.wait=rnd(.2,1)}}
-  if((k.starT-=dt)<0){k.starT=1.5;k.mood=Math.min(100,k.mood+1.5);S.stars.push({x:k.x+rnd(-45,45),y:clamp(k.y+rnd(10,60),190,680),t:6})}});
+ if((S.waveT-=dt)<0){S.waveT=T.waveGap;S.waves.push(0)}
+ S.waves=S.waves.map(y=>y+T.wave*dt).filter(y=>y<SHORE+14);
+ S.par.forEach((p,i)=>{if(p.ride){p.y+=T.wave*1.15*dt;if(p.y>SHORE+12)land(p,i)}
+  else if(p.board){p.wet=Math.max(0,(p.wet||0)-dt);if(p.y<SHORE&&!p.wet&&S.waves.some(y=>y>p.y+4&&y<p.y+14)){p.wet=3;p.y=Math.min(SHORE-4,p.y+24);pop(p.x,p.y-94,'Splash! Missed it');beep(500,.2,'sine',180,.06)}}
+  for(const k of S.kids)if(k.on===i){const sea=p.y<SHORE;k.x=p.x+(sea?0:p.f*30);k.y=p.y+(sea?12:4);k.f=p.f;if(!sea&&(p.mx||p.my))k.step+=dt*12}});
+ S.nextP-=dt;if(S.nextP<0&&S.probs.length){const j=S.probs.findIndex(([,n])=>{const k=S.kids[n];return!k.prob&&!(k.on!=null&&S.par[k.on].ride)});if(j>=0){const[pr,n]=S.probs.splice(j,1)[0];S.kids[n].prob=pr;S.nextP=rnd(5,9);bad()}}
+ S.kids.forEach((k,n)=>{if(k.prob){k.mood=Math.max(0,k.mood-dt*3);return}if(k.on!=null)return;
+  if((k.wait-=dt)<0){k.go-=dt;if(walk(k,{x:k.tx,y:k.ty},KIDS[n].speed,dt,13)||k.go<0){k.tx=rnd(60,660);k.ty=rnd(195,470);k.go=5;k.wait=rnd(.2,1);
+   const at=S.loads%LOADS&&PLOT[S.built];if(at&&R()<.4){k.tx=at.x+(n?58:-58);k.ty=at.y+12;k.wait=rnd(1,3)}}}
+  if((k.starT-=dt)<0){k.starT=T.star;cheer(k,1);S.stars.push({x:k.x+rnd(-45,45),y:clamp(k.y+rnd(10,60),190,680),t:6})}});
  S.stars.forEach(s=>{s.t-=dt;if(S.par.some(p=>dist(p,s)<46)){s.t=0;S.joy+=10;beep(660+R()*300,.09,'sine',1200,.08);pop(s.x,s.y-20,'+10','#c23a26')}});S.stars=S.stars.filter(s=>s.t>0)}
 const doneCount=()=>S.kids.reduce((a,k)=>a+k.suit+k.cream+k.snack,0)+S.packed.length;
 /* Lunch came and nobody left the house. */
@@ -341,8 +385,21 @@ function finish(){if(S.mode==='prep')return lost();const happy=Math.round((S.kid
  const c=st.filter(Boolean).length;good();
  show(`<h1>${c===3?'Legendary morning':c?'You made it!':'Well, you saw the sea'}</h1><p>Lunch o'clock. You scored <b>${S.joy} joy</b>${S.joy>best?', a new best':`. Best: ${best}`}.</p>`
  +row(st[0],'Most beach time',`${S.left} minutes, ${T.starBeach} for the star`)+row(st[1],'Best prepared',`${n} of 10 jobs done`)+row(st[2],'Happiest kids',`${happy}% mood, ${T.starHappy}% for the star`)
+ +(S.built||S.rides?`<p class="small">${[S.built&&S.built+(S.built>1?' sand castles':' sand castle')+' built',S.rides&&S.rides+(S.rides>1?' waves':' wave')+' ridden'].filter(Boolean).join(' and ')}.</p>`:'')
  +`<div class="row" style="margin-top:14px"><button id="again">Play again</button><button id="menu">Menu</button></div>`);
  const co=S.coop;$('#again').onclick=()=>{wake();start(co)};$('#menu').onclick=menu}
+
+/* The helper's beach games: a castle, then five waves, then another castle. */
+function beachJob(p,i,A,free,kids,nm){const at=PLOT[S.built];
+ if(p.ride)return{t:'Steer left and right into the starfish.',at:null,ids:['board']};
+ if(p.board){if(p.y<SHORE)return p.y>110?{t:'Paddle out. A longer ride is worth more.',at:{x:p.x,y:80},ids:['board']}:{t:`Tap ${A} just as the wave reaches you.`,at:null,ids:['board']};
+  const mate=S.kids.some(k=>k.on===i),q=!mate&&kids(k=>k.on==null)[0];
+  if(at&&!mate&&S.tut==null&&free('castle')&&S.rides>=5*S.built)return q&&dist(p,q.k)<60?{t:'Time for another castle. Head for the wet sand.',at:WET,ids:['castle']}:{t:`Time for another castle. Tap ${A} to put the board down.`,at:null,ids:['castle']};
+  return q?{t:`Tap ${A} beside ${nm(q.n)} to take them boarding.`,at:q.k,ids:['board','k'+q.n]}:{t:'Paddle out into the waves.',at:{x:p.x,y:80},ids:['board']}}
+ if(p.sand&&at)return{t:`Hold ${A} at the flag to build the castle.`,at,ids:['castle']};
+ const lesson=S.tut!=null?S.tut:-1;if(lesson>=0&&lesson<10)return null;
+ if(at&&free('castle')&&(lesson===10||lesson<0&&S.rides>=5*S.built))return{t:`Hold ${A} here to dig wet sand for a castle.`,at:WET,ids:['castle']};
+ const b=free('board')&&S.boards.filter(b=>b.by==null).sort((a,b)=>dist(p,a)-dist(p,b))[0];return b?{t:`Tap ${A} to grab a boogie board.`,at:b,ids:['board']}:null}
 
 /* ---------- the helper: works out a sensible next job for parent i ----------
    Returns the words, where to point, and ids that stop both co-op parents being sent to the same job. */
@@ -350,6 +407,7 @@ function advise(i,skip=[]){
  const p=S.par[i],A=btn('act',i),free=id=>!skip.includes(id),near=(a,b)=>dist(p,a)-dist(p,b),nm=n=>KIDS[n].name,own=it=>it.k==='suit'?whose(it.kid)+' swimsuit':'the '+NOUN[it.k];
  const kids=f=>S.kids.map((k,n)=>({k,n})).filter(({k,n})=>k.by==null&&free('k'+n)&&f(k,n)).sort((a,b)=>near(a.k,b.k));
  if(S.mode==='beach'){const o=kids(k=>k.prob)[0];if(o)return{t:`${nm(o.n)}: ${PROB[o.k.prob][0].replace('!','')}. Hold ${A} beside them to fix it.`,at:o.k,ids:['k'+o.n]};
+  const play=beachJob(p,i,A,free,kids,nm);if(play)return play;
   const s=[...S.stars].sort(near).find((_,n)=>!skip.includes('star')||n);return s?{t:'Run over the starfish to collect joy.',at:s,ids:['star']}:{t:'Stay close to the kids. They dig up starfish.',at:null,ids:[]}}
  const mat={x:MAT.x+MAT.w/2,y:MAT.y+MAT.h/2-10},jobs=doneCount()<10,go=!jobs||S.tut==null&&S.t>T.day*.7;
  if(p.hold&&p.hold.kid!=null){const n=p.hold.kid,k=S.kids[n],ids=['k'+n];
@@ -391,7 +449,9 @@ const LESSONS=[
  {say:i=>`Press ${btn('freeze',i)} to shout Freeze!`,tip:'Kids stop for three seconds. Then you need to get your breath back.',ok:()=>S.freeze>0},
  {tip:'Both kids on the mat together. On a real day you can leave early, once any puddles are mopped up.',ok:()=>S.mode==='beach'},
  {tip:'Any job you skip at home turns into trouble at the beach.',ok:()=>!S.probs.length&&!S.kids.some(k=>k.prob)},
- {tip:'Collect three to finish.',ok:()=>S.joy>=30}];
+ {tip:'Collect three.',ok:()=>S.joy>=30},
+ {tip:'Four loads make a castle. Kids nearby help you build faster.',ok:()=>S.loads>0},
+ {tip:'Good timing and a kid on board both score more.',ok:()=>S.rides>0}];
 function practice(){start(false);const[z,k]=S.kids;Object.assign(k,{suit:true,cream:true,snack:true});for(const q of S.kids)Object.assign(q,{pottyAt:0,prefT:1e9,prank:1e9});
  for(const it of S.items)if(it.k==='suit'&&it.kid===1||S.list.slice(0,3).includes(it.k))it.gone=true;S.packed=S.list.slice(0,3);z.x=200;z.y=330;S.tut=0;coach()}
 function lesson(){if(!LESSONS[S.tut].ok())return;if(S.tut===8)S.joy=0;S.tut++;coach();if(S.tut<LESSONS.length)return;
@@ -519,7 +579,21 @@ function beach(c){const s=c.createLinearGradient(0,0,0,230);s.addColorStop(0,'#0
  for(let i=0;i<90;i++)ci(c,(i*197)%W,290+(i*83)%420,2,'#eec77f');
  el(c,170,640,100,34,'#e3b76d');rr(c,60,575,130,86,8,'#fff');for(let i=0;i<4;i++)rr(c,68+i*31,575,15,86,0,'#ff5d47');
  for(let i=0;i<8;i++){c.fillStyle=i%2?'#fff':'#2673e8';c.beginPath();c.moveTo(130,570);c.arc(130,570,84,i*Math.PI/4,(i+1)*Math.PI/4);c.fill()}ci(c,130,570,7,'#ffd23f');
- rr(c,610,600,56,30,6,'#d9a254');rr(c,620,575,36,30,4,'#e8b567');c.fillStyle='#ff5d47';c.beginPath();c.moveTo(638,550);c.lineTo(660,559);c.lineTo(638,568);c.fill();rr(c,636,548,3,30,0,'#7a4a2b')}
+ el(c,WET.x,WET.y,52,24,'#c99a55');el(c,WET.x-4,WET.y-3,38,15,'#b5853f')}
+function board(x,y,c,flat){g.save();g.translate(x,y);if(flat){el(g,0,5,46,17,'rgba(7,71,90,.3)');el(g,0,0,44,16,'#fff');el(g,0,0,39,12,c);rr(g,-30,-2,60,4,2,'#ffd23f')}
+ else{el(g,3,30,17,6,'rgba(70,35,15,.28)');rr(g,-15,-34,30,64,15,'#fff');rr(g,-12,-31,24,58,12,c);rr(g,-3,-24,6,44,3,'#ffd23f')}g.restore()}
+function castle(x,y,n){const t='#d9a254',l='#e8b567',top=(x,y,w)=>{for(let i=0;i<3;i++)rr(g,x+i*(w-7)/2,y-7,7,9,1,l)},door=(x,y,w,h)=>{g.fillStyle='#8e5a34';g.beginPath();g.roundRect(x,y,w,h,[w/2,w/2,0,0]);g.fill()};
+ g.save();g.translate(x,y);el(g,0,20,62,18,'#e3b76d');
+ if(n<LOADS){g.strokeStyle='#b5853f';g.lineWidth=3;g.setLineDash([7,6]);g.beginPath();g.ellipse(0,20,62,18,0,0,7);g.stroke();g.setLineDash([])}
+ if(n>3){rr(g,-17,-46,34,60,3,l);top(-17,-46,34);rr(g,-3,-34,6,11,3,'#8e5a34');rr(g,-1,-80,3,30,0,'#7a4a2b');g.fillStyle='#ff5d47';g.beginPath();g.moveTo(2,-80);g.lineTo(24,-71);g.lineTo(2,-62);g.fill()}
+ if(n>1){rr(g,-48,-22,27,44,3,l);top(-48,-22,27);rr(g,-37,-12,5,9,2,'#8e5a34')}
+ if(n>2){rr(g,21,-22,27,44,3,l);top(21,-22,27);rr(g,32,-12,5,9,2,'#8e5a34')}
+ if(n>0){rr(g,-40,0,80,26,5,t);top(-22,0,22);top(1,0,22);door(-9,8,18,18)}
+ else{rr(g,-1,-24,3,42,0,'#7a4a2b');g.fillStyle='#ffd23f';g.beginPath();g.moveTo(2,-24);g.lineTo(26,-15);g.lineTo(2,-6);g.fill()}
+ g.restore()}
+/* Someone on a board: hide their legs, so they look like they are kneeling on it. */
+function afloat(o,fn){g.save();g.beginPath();g.rect(0,0,W,o.y+12);g.clip();fn();g.restore()}
+function surf(){for(const y of S.waves){g.globalAlpha=clamp(Math.min(y/40,(SHORE+14-y)/25),0,1);const crest=(h,f)=>{g.fillStyle=f;g.beginPath();g.moveTo(0,y+h);for(let x=0;x<W;x+=60)g.quadraticCurveTo(x+30,y-13,x+60,y);g.lineTo(W,y+h);for(let x=W;x>0;x-=60)g.quadraticCurveTo(x-30,y+h-10,x-60,y+h);g.fill()};crest(24,'#0b7fa0');crest(9,'#fff')}g.globalAlpha=1}
 function item(k,x,y,s=1,kid=-1){g.save();g.translate(x,y);g.scale(s,s);
  if(k==='towels'){rr(g,-15,-11,30,9,4,'#ff8fa3');rr(g,-15,-2,30,9,4,'#fff');rr(g,-15,6,30,7,3,'#2bb8c4')}
  if(k==='goggles'){g.strokeStyle='#07475a';g.lineWidth=4;g.beginPath();g.arc(0,2,15,3.4,6);g.stroke();el(g,-8,2,8,7,'#2673e8');el(g,8,2,8,7,'#2673e8');el(g,-9,1,4,3,'#c8e6ff');el(g,7,1,4,3,'#c8e6ff')}
@@ -552,10 +626,15 @@ function draw(){
   ent.push([S.dog.y,()=>{const d=S.dog,f=d.f;g.save();g.translate(d.x,d.y);g.scale(f,1);el(g,0,12,25,7,'rgba(70,35,15,.28)');rr(g,-17,2,6,12,3,'#8e5a34');rr(g,8,2,6,12,3,'#8e5a34');rr(g,-22,-12,38,20,10,'#c98752');g.strokeStyle='#c98752';g.lineWidth=6;g.lineCap='round';g.beginPath();g.moveTo(-20,-8);g.lineTo(-29,-20+(reduce?0:Math.sin(d.step*2)*4));g.stroke();ci(g,18,-14,11,'#c98752');rr(g,20,-14,14,9,4,'#e8b98a');ci(g,33,-12,3,'#2b1a12');ci(g,20,-17,2,'#2b1a12');el(g,11,-12,5,9,'#7a4a2b');g.restore()}]);
   // Puddles lie flat on the floor, under everyone, and shrink as they are mopped.
   S.mess.forEach(({x,y,done})=>{const s=1-done*.75;for(const[c,o]of[['#c99700',3],['#ffe53d',0]]){el(g,x,y,34*s+o,17*s+o,c);el(g,x-22*s,y+9*s,14*s+o,8*s+o,c);el(g,x+25*s,y-8*s,12*s+o,7*s+o,c)}el(g,x,y,33*s,16*s,'#ffe53d');el(g,x-10*s,y-6*s,10*s,3.500*s,'#fffbd0')})}
+ if(by){surf();PLOT.forEach((q,n)=>{if(n<=S.built)ent.push([q.y+20,()=>castle(q.x,q.y,n<S.built?LOADS:S.loads%LOADS)])});S.boards.forEach((b,n)=>{if(b.by==null)ent.push([b.y+20,()=>board(b.x,b.y,PAR[n].c)])})}
  S.stars.forEach(s=>ent.push([s.y,()=>{g.save();g.translate(s.x,s.y);g.globalAlpha=Math.min(1,s.t);g.fillStyle='#ff8a1c';g.beginPath();for(let i=0;i<10;i++){const a=i*.6283-1.571,r=i%2?8:18;g.lineTo(Math.cos(a)*r,Math.sin(a)*r)}g.fill();ci(g,-3,-1,2,'#07475a');ci(g,4,-1,2,'#07475a');g.restore()}]));
- S.par.forEach((p,i)=>ent.push([p.y+(p.hold&&p.hold.kid!=null?-1:0),()=>{if(!S.coop&&i===S.act){g.strokeStyle='#fff';g.lineWidth=5;g.beginPath();g.ellipse(p.x,p.y+18,25,12,0,0,7);g.stroke()}person(p,1.250,PAR[i].c,PAR[i].hair,'#07475a',true);mouth(p,1.250,true);if(p.mop)mop(p)}]));
- S.kids.forEach((k,n)=>ent.push([k.y+(k.by!=null?20:0),()=>{const D=KIDS[n];person(k,.95,k.suit?'#f2b88d':D.shirt,D.hair,k.suit?D.suit:'#5b7fa3',false);if(k.suit)rr(g,k.x-11,k.y+3,22,10,4,D.suit);if(k.cream||k.p.cream){g.globalAlpha=k.cream?1:k.p.cream;rr(g,k.x-9+k.f*2,k.y-15,18,4,2,'#fff');g.globalAlpha=1}
-  if(k.cry||k.prob){mouth(k,.95,false);ci(g,k.x-8,k.y-9,3,'#3fc1e0');ci(g,k.x+10,k.y-9,3,'#3fc1e0')}else mouth(k,.95,true)}]));
+ S.par.forEach((p,i)=>ent.push([p.y+(p.hold&&p.hold.kid!=null?-1:0),()=>{if(!S.coop&&i===S.act){g.strokeStyle='#fff';g.lineWidth=5;g.beginPath();g.ellipse(p.x,p.y+18,25,12,0,0,7);g.stroke()}const me=()=>{person(p,1.250,PAR[i].c,PAR[i].hair,'#07475a',true);mouth(p,1.250,true);if(p.mop)mop(p)};
+  if(by&&p.board){const c=PAR[S.boards.findIndex(b=>b.by===i)].c;if(p.y<SHORE){afloat(p,me);board(p.x,p.y+16,c,true);if(p.ride)for(let n=0;n<6;n++)ci(g,p.x-50+n*20,p.y+30+(n*7+Math.floor(p.y))%9,4,'#fff');
+    else{const d=Math.min(...S.waves.filter(y=>y<p.y+10).map(y=>Math.abs(y-p.y)));if(d<100){g.strokeStyle=d<10?'#ffd23f':'#fff';g.lineWidth=5;g.beginPath();g.ellipse(p.x,p.y+14,50+d*.7,22+d*.4,0,0,7);g.stroke()}}}
+   else{board(p.x-p.f*20,p.y-4,c);me()}}
+  else{me();if(by&&p.sand){if(S.packed.includes('bucket'))item('bucket',p.x+p.f*17,p.y+6,1.150);el(g,p.x+p.f*17,p.y-(S.packed.includes('bucket')?3:-4),13,8,'#b5853f')}}}]));
+ S.kids.forEach((k,n)=>ent.push([k.y+(k.by!=null?20:0),()=>{const D=KIDS[n],sea=by&&k.on!=null&&k.y<SHORE+12;if(sea){g.save();g.beginPath();g.rect(0,0,W,k.y+10);g.clip()}person(k,.95,k.suit?'#f2b88d':D.shirt,D.hair,k.suit?D.suit:'#5b7fa3',false);if(k.suit)rr(g,k.x-11,k.y+3,22,10,4,D.suit);if(k.cream||k.p.cream){g.globalAlpha=k.cream?1:k.p.cream;rr(g,k.x-9+k.f*2,k.y-15,18,4,2,'#fff');g.globalAlpha=1}
+  if(k.cry||k.prob){mouth(k,.95,false);ci(g,k.x-8,k.y-9,3,'#3fc1e0');ci(g,k.x+10,k.y-9,3,'#3fc1e0')}else mouth(k,.95,true);if(sea)g.restore()}]));
  ent.sort((a,b)=>a[0]-b[0]).forEach(e=>e[1]());
  S.kids.forEach((k,n)=>{if(S.mode==='end')return;const y=k.y-54;
   if(k.prob)txt(PROB[k.prob][0],k.x,y,20,'#fff','#d63a24');
@@ -567,7 +646,7 @@ function draw(){
  if(!by&&S.mode!=='end'){for(const m of S.mess)txt('Puddle!',m.x,m.y+34,18,'#07475a','#ffe53d');
   if(S.mess.length&&S.kids.every(inMat)&&S.par.some(inMat))txt('Mop up the puddle first!',MAT.x+MAT.w/2,MAT.y-22,20,'#fff','#d63a24')}
  S.par.forEach((p,i)=>{if(S.mode==='end')return;if(p.busy){rr(g,p.x-34,p.y-74,68,13,6,'#07475a');rr(g,p.x-31,p.y-71,62*Math.min(1,p.busy),7,3,'#ffd23f')}
-  if(S.coop||i===S.act){const a=prompt(i);if(a)txt(a.label,p.x,p.y+47,18,'#07475a','rgba(255,255,255,.94)')}});
+  if(S.coop||i===S.act){const a=prompt(i);if(a)txt(a.label,p.x,by&&p.board&&p.y<SHORE?p.y-64:p.y+47,18,'#07475a','rgba(255,255,255,.94)')}});
  tips.forEach((a,i)=>{if(!a||!a.at||S.mode==='end')return;const p=S.par[i],o=a.at,c=PAR[i].c,b=reduce?0:Math.sin(performance.now()/160)*5,shape=(x,y,r,f)=>{g.save();g.translate(x,y);g.rotate(r);g.beginPath();g.moveTo(17,0);g.lineTo(-9,-14);g.lineTo(-9,14);g.closePath();g.lineJoin='round';g.lineWidth=7;g.strokeStyle='#fff';g.stroke();g.fillStyle=f;g.fill();g.restore()};
   g.strokeStyle=c;g.lineWidth=4;g.setLineDash([9,7]);g.beginPath();g.ellipse(o.x,o.y+8,34,22,0,0,7);g.stroke();g.setLineDash([]);
   shape(o.x,Math.max(26,o.y-(S.kids.includes(o)?92:44)+b),Math.PI/2,c);
@@ -577,11 +656,11 @@ function draw(){
 let pt=0,hc=0;
 function loop(t){pollPads();const dt=Math.min(.05,(t-pt)/1000);pt=t;if(!paused){step(dt);draw();if((hc+=dt)>.1){hc=0;hud();coach()}}requestAnimationFrame(loop)}
 const ro=new ResizeObserver(fit);ro.observe($('#stage'));if(document.fonts)document.fonts.ready.then(()=>{bg={};draw()});
-const hot=window.claude&&window.claude.hot;function boot(d){if(d&&d.S&&d.S.mode!=='end'){S=d.S;S.mess=S.mess||[];document.body.classList.toggle('co',S.coop);paused=false;pause();fit();hud()}else menu();requestAnimationFrame(loop)}
+const hot=window.claude&&window.claude.hot;function boot(d){if(d&&d.S&&d.S.mode!=='end'){S=d.S;S.mess=S.mess||[];if(S.mode==='beach'&&!S.boards)seaside();document.body.classList.toggle('co',S.coop);paused=false;pause();fit();hud()}else menu();requestAnimationFrame(loop)}
 if(hot&&hot.snapshot)hot.snapshot(()=>({S}));
 hot&&hot.ready?hot.ready(boot):boot(hot&&hot.data);
 /* handle for automated play-testing */
-window.FBD={get S(){return S},start,step,swap,freeze,act,prompt,via,draw,hud,keys:()=>keys,stick,stop(){paused=true},T,practice,coach,get tips(){return tips},btn,padKind,band,sadBand,MU,slide,walk,solid,MAT};
+window.FBD={get S(){return S},start,step,toBeach,swap,freeze,act,prompt,via,draw,hud,keys:()=>keys,stick,stop(){paused=true},T,practice,coach,get tips(){return tips},btn,padKind,band,sadBand,MU,slide,walk,solid,MAT};
 }
 </script>
 </body>
